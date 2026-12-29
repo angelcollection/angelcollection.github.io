@@ -37,9 +37,11 @@ https://docs.google.com/spreadsheets/d/1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmD
   `products.json`. Nobody needs to send changes to Collin any more.
 
 ## Owner area (one link only — the same link customers use)
-- Tap the "Angel Collection" name at the top 5 times quickly → lock screen.
-  (pointerdown + click, 3-second window, touch-action manipulation —
-  works at normal human tapping speed.)
+- Tap the "Angel Collection" name at the top 5 times → lock screen.
+  (pointerdown + click, 30-second window — any human speed, even several
+  seconds apart, even a slow press held down — works at normal human
+  tapping speed. The shop shell is network-first, so a returning phone
+  always gets the newest build, never a cached old one.)
 - First time she sets her own 6-digit PIN. After that: fingerprint/face
   (where the phone supports it) or the PIN. 5 wrong tries = 15-minute lockout.
 - If she forgets her PIN: type the secret word in the plain box under the

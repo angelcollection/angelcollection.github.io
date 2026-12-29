@@ -243,7 +243,7 @@ footer b{color:var(--burgundy)}
     <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="yourDetails">Taarifa zako</h3>
     <div class="field"><label data-i18n="fName">Jina lako</label><input id="coName" autocomplete="name"></div>
     <div class="field"><label data-i18n="fPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div>
+    <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><button type="button" class="btn btn-ghost gps-btn" id="findDelBtn">🔍 <span data-i18n="findDelivery">Tafuta delivery</span></button><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div>
     <div class="field"><label data-i18n="fArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
     <div id="mpesaStep" class="mpesa-box">
       <h3 data-i18n="payMpesa">Lipa kwa M-Pesa</h3>
@@ -268,7 +268,7 @@ footer b{color:var(--burgundy)}
       <button class="btn btn-ghost" id="backShopBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="backShop">Rudi dukani</button>
     </div>
     <p class="del-status" id="formHint"></p>
-    <button class="btn btn-wa" id="waOrderBtn" style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
+    <button class="btn btn-wa" id="waOrderBtn" disabled style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
     <p style="text-align:center;font-size:13px;color:var(--muted);margin:12px 0 0" data-i18n="contactLine">Msaada? Tupigie 0713 626 943 • 0757 307 603 • @angelcollection_tz</p>
     <div id="paidStep" class="hidden" style="margin-top:16px">
       <h3 style="color:var(--burgundy);margin-bottom:10px" data-i18n="paidTitle">Umelipa? Thibitisha hapa</h3>
