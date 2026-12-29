@@ -24,7 +24,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 img{display:block;max-width:100%}
 a{color:var(--burgundy)}
 .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
-header{position:sticky;top:0;z-index:50;background:rgba(251,246,238,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .header-in{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:1100px;margin:0 auto}
 .brand{text-align:left;line-height:1.05;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .brand b{font-family:"Playfair Display",Georgia,serif;font-size:22px;color:var(--burgundy);letter-spacing:.5px;display:block}
@@ -70,6 +70,7 @@ header{position:sticky;top:0;z-index:50;background:rgba(251,246,238,.96);backdro
 .size-pick button{border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;background:#fff}
 .size-pick button.on{background:var(--burgundy);color:#fff;border-color:var(--burgundy)}
 .add-btn{width:100%;background:var(--burgundy);color:#fff;border-radius:999px;padding:11px;font-weight:700;font-size:14px}
+.add-btn:disabled{background:#C9C2B8;color:#6E675C;cursor:not-allowed}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}
 .empty b{color:var(--burgundy);font-family:"Playfair Display",serif;font-size:20px;display:block;margin-bottom:6px}
 .info{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin:22px 0}

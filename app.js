@@ -668,7 +668,13 @@ function renderDelivery() {
    (blur), or the "Tafuta delivery" button — a value set without any
    event (browser autofill, a script) must never leave the delivery
    line stuck on "—". */
-function townChanged() { if (delSkipNext) { delSkipNext = false; return; } scheduleDeliveryLookup(); }
+function townChanged() {
+  if (delSkipNext) { delSkipNext = false; return; }
+  /* Clearing the town must clear the delivery price at once — the old
+     total must not linger while the debounced lookup waits 800 ms. */
+  if (!$('#coTown').value.trim()) { clearTimeout(delTimer); lookupDelivery(''); return; }
+  scheduleDeliveryLookup();
+}
 $('#coTown').addEventListener('input', townChanged);
 $('#coTown').addEventListener('change', townChanged);
 $('#coTown').addEventListener('blur', townChanged);
@@ -858,12 +864,20 @@ function brandTap() {
   tapTimes.push(now);
   if (tapTimes.length >= 5) { tapTimes = []; openLock(pinHashStored() ? 'verify' : 'setup'); }
 }
-$('#brandName').addEventListener('pointerdown', () => { lastBrandPointer = Date.now(); brandTap(); });
-$('#brandName').addEventListener('pointerup', () => { lastBrandPointerUp = Date.now(); });
-$('#brandName').addEventListener('click', () => {
+/* The listeners live on the document (capture phase, delegated via
+   closest('#brandName')), NOT on the button itself — so the door keeps
+   working no matter what else the page is doing. It must also work
+   while a drawer is open: the header sits above the overlay (z-95 vs
+   z-90), so taps on the shop name reach the button even with the cart
+   open — a tap that only closed the drawer used to eat one of the five. */
+function isBrandTap(e) { return e.target && e.target.closest && !!e.target.closest('#brandName'); }
+document.addEventListener('pointerdown', e => { if (isBrandTap(e)) { lastBrandPointer = Date.now(); brandTap(); } }, true);
+document.addEventListener('pointerup', e => { if (isBrandTap(e)) lastBrandPointerUp = Date.now(); }, true);
+document.addEventListener('click', e => {
+  if (!isBrandTap(e)) return;
   const now = Date.now();
   if (now - lastBrandPointer > 1200 && now - lastBrandPointerUp > 700) brandTap();
-});
+}, true);
 /* WebAuthn fingerprint / face (device-local; PIN is always the fallback) */
 function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function unb64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; }
