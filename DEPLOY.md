@@ -58,3 +58,8 @@ Nothing else to change in the shop — the shop reads `uploadUrl` from the
 Settings tab live. If the script is ever redeployed, paste the NEW URL
 into the same Settings row (a new deployment keeps the same URL unless
 you create a brand-new deployment; "Manage deployments" shows it).
+
+Before pushing a shop change, run `node sync-products.js` in the
+project dir so `products.json` (the fallback) matches the live Sheet —
+see "Products: the Sheet is the single source of truth" in README.md.
+Never edit `products.json` by hand.

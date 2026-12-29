@@ -16,7 +16,7 @@
 var SHEET_ID = '1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmDewY';
 var FOLDER_NAME = 'Angel Collection Photos';
 var SHARED_KEY = 'ac-7DPqpzHvUsQZ'; // must match BACKEND_KEY in app.js
-var HEADERS = ['id', 'photo URL', 'name', 'category', 'price (TZS)', 'sizes', 'stock', 'video URL', 'sale price', 'discount %', 'Mpya', 'description', 'description (EN)', 'size note'];
+var HEADERS = ['id', 'photo URL', 'name', 'category', 'price (TZS)', 'sizes', 'stock', 'video URL', 'sale price', 'discount %', 'Mpya', 'description', 'description (EN)', 'size note', 'one size'];
 
 function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
@@ -100,7 +100,8 @@ function doPost(e) {
         body.isNew ? 'TRUE' : 'FALSE',
         String(body.desc || '').trim(),
         String(body.descEn || '').trim(),
-        String(body.sizeNote || '').trim()
+        String(body.sizeNote || '').trim(),
+        body.oneSize ? 'TRUE' : 'FALSE'
       ];
       if (id) {
         var r = findRowById(sheet, id);

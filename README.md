@@ -88,3 +88,23 @@ Edit the files here and push to `angelcollection/angelcollection.github.io`,
 repo root, branch `main`. GitHub Pages rebuilds in a minute or two. Prices: only the black ruffle gown has a stated price
 (TZS 525,000); the rest show "Bei: uliza WhatsApp" — never invent
 prices. No fake reviews, no opening hours.
+
+## Products: the Sheet is the single source of truth
+The shop reads its product list live from the Google Sheet ("Angel
+Collection Products"). `products.json` in this repo is only the
+fallback for when the Sheet feed is unreachable — and it must never go
+stale, or the shop would show an old list without the owner's new
+products exactly when the Sheet is down.
+
+- **Never edit `products.json` by hand.** Change the Sheet, then run:
+  `node sync-products.js`
+  It fetches the live Sheet Products tab and regenerates
+  `products.json` from it (settings block preserved). Run it before
+  EVERY push. If it cannot reach the Sheet it exits non-zero and
+  writes nothing — say so instead of pushing a stale fallback.
+- The owner page writes to the Sheet only (via the Apps Script backend
+  in `Code.gs`) — never to `products.json`.
+- The Products tab has a `one size` column (TRUE/FALSE): a product with
+  no sizes and one-size on (belts, socks) is orderable with no size
+  choice; a product with no sizes and one-size off (a dress missing its
+  sizes) is not orderable. `Code.gs` writes this column too.
