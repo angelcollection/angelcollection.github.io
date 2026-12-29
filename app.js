@@ -1290,7 +1290,51 @@ $('#installBtn').addEventListener('click', () => {
 });
 
 /* ---------- init ---------- */
-if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* install still works via browser menu */ }); }); }
+/* ---------- silent app updates: installed users always get the newest build ----------
+   A fresh open already fetches the shell network-first, but a phone that
+   leaves the app open would never learn an update exists. So the worker is
+   asked to check whenever the page is seen again, and every 30 minutes
+   while it stays open. When a new worker takes control, the page reloads
+   by itself — silently, with no message and nothing to tap — but only at
+   a safe moment: no drawer, modal or form open, and no field focused, so
+   nobody is ever reloaded out of checkout or out of adding a product.
+   If the moment is not safe, the reload waits until the page is seen
+   again in a safe state. */
+let swReg = null, swUpdatePending = false;
+function updateSafeToReload() {
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return false;
+  if (document.body.classList.contains('owner-open')) return false;
+  if (document.querySelector('.drawer.open')) return false;
+  if (document.querySelector('#ownerForm:not(.hidden)')) return false;
+  return true;
+}
+function maybeReloadForUpdate() {
+  if (!swUpdatePending) return;
+  if (document.hidden || !updateSafeToReload()) return;
+  swUpdatePending = false;
+  location.reload();
+}
+function checkForUpdate() { if (swReg) swReg.update().catch(() => {}); }
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => { swReg = reg; }).catch(() => { /* install still works via browser menu */ });
+  });
+  /* A new worker that finished installing takes over (skipWaiting +
+     clients.claim in sw.js) and fires controllerchange. The page already
+     loaded is still the old build, so reload — at a safe moment. */
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    swUpdatePending = true;
+    maybeReloadForUpdate();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    maybeReloadForUpdate();
+    checkForUpdate();
+  });
+  window.addEventListener('focus', () => { maybeReloadForUpdate(); checkForUpdate(); });
+  setInterval(checkForUpdate, 30 * 60 * 1000);
+}
 /* migrate the old single-account format, if it exists */
 try {
   const old = JSON.parse(localStorage.getItem(LS.account) || 'null');
