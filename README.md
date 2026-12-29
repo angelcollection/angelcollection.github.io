@@ -37,19 +37,35 @@ https://docs.google.com/spreadsheets/d/1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmD
   `products.json`. Nobody needs to send changes to Collin any more.
 
 ## Owner area (one link only — the same link customers use)
-- Tap the "Angel Collection" name at the top 5 times → lock screen.
-  (pointerdown + click, 30-second window — any human speed, even several
-  seconds apart, even a slow press held down — works at normal human
-  tapping speed. The shop shell is network-first, so a returning phone
-  always gets the newest build, never a cached old one.)
-- First time she sets her own 6-digit PIN. After that: fingerprint/face
-  (where the phone supports it) or the PIN. 5 wrong tries = 15-minute lockout.
+- Main door: tap the little gold angel wing in the footer (one tap) →
+  lock screen. It looks like a decoration — no text, no label, nothing
+  that says what it is. Backup door: tap the "Angel Collection" name at
+  the top 5 times (30-second window, any human speed, even slow presses).
+- First time: she types the start code (given to her once, privately —
+  only its SHA-256 hash is in `app.js`), then sets her own 6-digit PIN.
+  After that: fingerprint/face (where the phone supports it) or the PIN.
+  5 wrong tries = 15-minute lockout.
 - If she forgets her PIN: type the secret word in the plain box under the
   numbers (no label on purpose) and set a new PIN. Only the word's SHA-256
   hash is stored in `app.js` — the word itself is never in this repo.
-- In the owner area she sees the live product list and a button that opens
-  the Google Sheet to edit it. Settings (TikTok link, change PIN, change
-  secret word, fingerprint) are in the owner Settings tab.
+  Collin also has a reset code that works the same way (hash only).
+- The owner area is a full page of its own: shop name + photo at the top,
+  her products in a clean list with Edit on each, a big "Ongeza bidhaa"
+  button, and Settings (TikTok link, PIN, secret word, fingerprint).
+- Adding / editing a product: pick a photo from her phone, name, price
+  (optional — empty means "uliza WhatsApp"), the rest optional. Saving
+  posts to the upload backend (see below) — no Drive link, no Sheet
+  paste. Deleting asks first. Mum never opens the Sheet or Drive.
+
+## Upload backend (Apps Script — `Code.gs`)
+The shop is static, so product writes go through a small Google Apps
+Script web app (`Code.gs` in this project) that runs as Collin: it
+receives the photo (compressed in the browser first) + product details,
+saves the photo to his Drive folder "Angel Collection Photos" (public
+link), and appends/updates the Sheet row by id. The shop shows the
+change within minutes. Deploy steps: `DEPLOY.md`. The shop reads the
+script's URL from the Sheet's Settings tab, key `uploadUrl` — until it
+is set, the owner page shows a "being set up" note and saving stays off.
 
 ## Discounts (Punguzo)
 The owner can set a sale price or a discount % on any product in the Sheet

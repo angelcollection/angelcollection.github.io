@@ -172,6 +172,39 @@ footer b{color:var(--burgundy)}
 .badge-sale{position:absolute;top:10px;right:10px;background:#B3261E;color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;letter-spacing:.5px}
 .chip.sale.on{background:var(--gold);border-color:var(--gold);color:#fff}
 .card-price{font-size:17px}
+/* footer angel mark: a small decorative gold wing. It is only a
+   decoration to customers — one tap opens the owner's PIN lock. No
+   text, no label, nothing that says what it is. */
+.foot-mark{display:flex;justify-content:center;padding:6px 0 2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.foot-mark svg{display:block;opacity:.9}
+/* owner page: a full view of its own, not a bottom drawer. */
+#ownerPage{min-height:70vh;padding:8px 0 30px}
+body.owner-open #shopView,body.owner-open .bottom-nav{display:none}
+body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
+.owner-hero{text-align:center;padding:26px 16px 10px}
+.owner-logo{width:84px;height:84px;border-radius:24px;margin:0 auto 12px;box-shadow:var(--shadow)}
+.owner-hero h1{color:var(--burgundy);font-size:32px}
+.owner-sub{color:var(--muted);font-size:14px;margin:8px auto 14px;max-width:420px;line-height:1.55}
+.owner-add{width:100%;padding:15px;font-size:16px;margin:10px 0 6px}
+.owner-h{color:var(--burgundy);font-size:22px;margin:22px 0 10px}
+.owner-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.owner-card h3{color:var(--burgundy);margin-bottom:12px}
+.owner-card .btn{width:100%;padding:12px;margin-bottom:8px}
+.own-row{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px;margin-bottom:8px}
+.own-row img{width:48px;height:64px;object-fit:cover;border-radius:8px}
+.own-row .or-info{flex:1;min-width:0}
+.own-row .or-name{font-weight:700;font-size:13.5px;color:var(--burgundy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.own-row .or-meta{font-size:12px;color:var(--muted)}
+.own-row .or-btns{display:flex;flex-direction:column;gap:6px}
+.own-row .or-btns button{border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;font-weight:700;font-size:12.5px;background:#fff;white-space:nowrap}
+.own-row .or-btns button.danger{color:#B3261E;border-color:#EFC5C2}
+.own-del-confirm{background:#FFF1F0;border:1.5px solid #EFC5C2;border-radius:12px;padding:12px;margin-bottom:8px;font-size:14px;line-height:1.5}
+.own-del-confirm .row{display:flex;gap:8px;margin-top:10px}
+.own-del-confirm .row button{flex:1;padding:11px;border-radius:999px;font-weight:700}
+.form-steps{display:flex;gap:6px;margin-bottom:14px}
+.form-steps span{flex:1;text-align:center;font-size:12px;font-weight:700;padding:7px 4px;border-radius:999px;background:var(--ivory);border:1.5px solid var(--line);color:var(--muted)}
+.form-steps span.on{background:var(--burgundy);border-color:var(--burgundy);color:#fff}
+.form-photo-preview{width:100%;max-height:320px;object-fit:cover;border-radius:14px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -185,6 +218,7 @@ footer b{color:var(--burgundy)}
   </div>
 </header>
 
+<div id="shopView">
 <section class="hero">
   <div class="eyebrow">Duka la mtandaoni • Dar es Salaam</div>
   <h1 data-i18n="heroTitle">Vaa kama malkia</h1>
@@ -217,9 +251,11 @@ footer b{color:var(--burgundy)}
 </main>
 
 <footer>
+  <div class="foot-mark" id="angelMark" aria-hidden="true"><svg viewBox="0 0 32 24" width="30" height="22"><path d="M2 20 C4 9 12 3 30 2 C25 6 22 9 21 12 C24 11 27 11 29 12 C25 15 22 17 21 19 C23 19 25 20 26 21 C19 23 8 23 2 20 Z" fill="#C9A227"/></svg></div>
   <b>Angel Collection</b> • Mikocheni, Dar es Salaam<br>
   <span data-i18n="footerNote">Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Tanzania nzima</span>
 </footer>
+</div>
 
 <nav class="bottom-nav">
   <button class="nav-shop" id="navShop" data-i18n="shop">🛍️ Duka</button>
@@ -307,62 +343,64 @@ footer b{color:var(--burgundy)}
   </div>
 </div>
 
-<div class="drawer" id="ownerDrawer" role="dialog" aria-label="Eneo la mwenye duka">
-  <button class="drawer-close" data-close>✕</button>
-  <h2 data-i18n="ownerTitle">Eneo la mwenye duka</h2>
-  <p class="sub" data-i18n="ownerSub">Hapa unaona bidhaa zote. Kubadilisha bidhaa, fungua Google Sheet — mabadiliko yanaonekana dukani yenyewe.</p>
-  <div class="owner-tabs">
-    <button id="tabProducts" class="on" data-i18n="tabProducts">Bidhaa</button>
-    <button id="tabSettings" data-i18n="tabSettings">Mipangilio</button>
+<section id="ownerPage" class="hidden">
+  <div class="wrap">
+    <div class="owner-hero">
+      <img src="icon-192.png" alt="" class="owner-logo">
+      <h1 class="serif">Angel Collection</h1>
+      <p class="owner-sub" data-i18n="ownerWelcome">Karibu — hapa ndipo unaposimamia duka lako.</p>
+      <button class="btn btn-ghost" id="ownerBackBtn">← <span data-i18n="backShop">Rudi dukani</span></button>
+    </div>
+    <div id="ownerHome">
+      <p class="note hidden" id="ownerBackendNote"></p>
+      <button class="btn btn-burg owner-add" id="ownerAddBtn">＋ <span data-i18n="addProduct">Ongeza bidhaa</span></button>
+      <h2 class="owner-h" data-i18n="ownerProductsTitle">Bidhaa zako</h2>
+      <div id="ownerList"></div>
+      <div id="ownerDelConfirm" class="own-del-confirm hidden"></div>
+      <h2 class="owner-h" data-i18n="ownerSettingsTitle">Mipangilio</h2>
+      <div class="owner-card">
+        <div class="field"><label data-i18n="tiktokLabel">Link ya TikTok LIVE</label><input id="ownerTiktok" inputmode="url" placeholder="https://tiktok.com/@angelcollection_tz"></div>
+        <button class="btn btn-burg" id="ownerTiktokSave" data-i18n="save">Hifadhi</button>
+        <p class="note" data-i18n="tiktokHelp">Wateja wakibonyeza "Tazama LIVE TikTok" dukani, wanaenda kwenye live yako.</p>
+      </div>
+      <div class="owner-card">
+        <h3 data-i18n="securityTitle">Usalama</h3>
+        <button class="btn btn-gold" id="ownerChangePin" data-i18n="changePin">Badilisha PIN</button>
+        <button class="btn btn-gold hidden" id="ownerRegBio">👆 <span data-i18n="regFinger">Washa alama ya kidole / uso</span></button>
+        <button class="btn btn-gold" id="ownerChangeWord" data-i18n="changeWord">Badilisha neno la siri</button>
+        <button class="btn btn-ghost" id="ownerLockBtn" data-i18n="ownerLock">Funga — toka kwenye eneo hili</button>
+        <p class="note" id="ownerBioNote"></p>
+      </div>
+    </div>
+    <div id="ownerForm" class="hidden">
+      <h2 class="owner-h" id="ownerFormTitle">Ongeza bidhaa</h2>
+      <div class="form-steps"><span id="fmS1" class="on">1. Picha</span><span id="fmS2">2. Jina na bei</span><span id="fmS3">3. Maliza</span></div>
+      <div id="fmStep1">
+        <div class="field"><label data-i18n="wizPick">Chagua picha ya bidhaa</label><input type="file" id="fmPhotoFile" accept="image/*"></div>
+        <img class="form-photo-preview hidden" id="fmPhotoPreview" alt="">
+        <p class="note" id="fmPhotoNote"></p>
+        <button class="btn btn-burg" id="fmTo2" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
+      </div>
+      <div id="fmStep2" class="hidden">
+        <div class="field"><label data-i18n="wizName">Jina la bidhaa *</label><input id="fmName" placeholder="Mf. Gauni jeupe la harusi"></div>
+        <div class="field"><label data-i18n="wizPrice">Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"</label><input id="fmPrice" inputmode="numeric" placeholder="Mf. 250000"></div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px" data-i18n="wizOptional">Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.</p>
+        <div class="field"><label data-i18n="wizCat">Aina</label><select id="fmCat"><option value="women">Wanawake</option><option value="men">Wanaume</option><option value="children">Watoto</option><option value="shoes">Viatu</option></select></div>
+        <div class="field"><label data-i18n="wizSizes">Size (mf. 44,46,48)</label><input id="fmSizes" placeholder="44,46,48"></div>
+        <div class="field"><label data-i18n="wizSale">Bei ya punguzo (TZS) — hiari</label><input id="fmSale" inputmode="numeric" placeholder=""></div>
+        <div class="field"><label data-i18n="wizDesc">Maelezo mafupi — hiari</label><textarea id="fmDesc" rows="2"></textarea></div>
+        <div class="field"><label data-i18n="wizVideo">Link ya video — hiari</label><input id="fmVideo" inputmode="url" placeholder="https://…"></div>
+        <div class="field"><label data-i18n="wizStock">Idadi iliyopo (hiari)</label><input id="fmStock" inputmode="numeric" placeholder=""></div>
+        <button class="btn btn-burg" id="fmTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
+      </div>
+      <div id="fmStep3" class="hidden">
+        <div class="cart-item" style="margin-bottom:12px"><img id="fmPrevImg" alt=""><div class="ci-info"><div class="ci-name" id="fmPrevName"></div><div class="ci-size" id="fmPrevMeta"></div><div style="font-weight:800;margin-top:4px" id="fmPrevPrice"></div></div></div>
+        <button class="btn btn-burg" id="fmSaveBtn" style="width:100%;padding:13px;margin-bottom:8px" data-i18n="saveProduct">Hifadhi bidhaa ✓</button>
+        <button class="btn btn-ghost" id="fmCancelBtn" style="width:100%;padding:12px" data-i18n="cancel">Ghairi</button>
+      </div>
+    </div>
   </div>
-  <div id="ownerProducts">
-    <button class="btn btn-burg" id="addProductBtn" style="width:100%;padding:12px;margin-bottom:8px">＋ <span data-i18n="addProduct">Ongeza bidhaa</span></button>
-    <p class="note" data-i18n="addProductNote">Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.</p>
-    <button class="btn btn-burg" id="openSheetBtn" style="width:100%;padding:12px;margin-bottom:12px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
-    <div id="ownerList"></div>
-    <div class="note" data-i18n="sheetNote">Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.</div>
-  </div>
-  <div id="ownerSettings" class="hidden">
-    <div class="note" data-i18n="tiktokNote">Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.</div>
-    <button class="btn btn-burg" id="openSheetBtn2" style="width:100%;padding:12px;margin-bottom:8px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
-    <h3 style="color:var(--burgundy);margin:18px 0 10px" data-i18n="securityTitle">Usalama</h3>
-    <button class="btn btn-gold" id="changePinBtn" style="width:100%;padding:12px;margin-bottom:8px" data-i18n="changePin">Badilisha PIN</button>
-    <button class="btn btn-gold hidden" id="regBioBtn" style="width:100%;padding:12px;margin-bottom:8px">👆 <span data-i18n="regFinger">Washa alama ya kidole / uso</span></button>
-    <button class="btn btn-gold" id="changeWordBtn" style="width:100%;padding:12px" data-i18n="changeWord">Badilisha neno la siri</button>
-    <p class="note" id="bioNote"></p>
-  </div>
-</div>
-
-<div class="drawer" id="wizDrawer" role="dialog" aria-label="Ongeza bidhaa">
-  <button class="drawer-close" data-close>✕</button>
-  <h2 data-i18n="wizTitle">Ongeza bidhaa</h2>
-  <p class="sub" data-i18n="wizSub">Picha, jina na bei tu — mengine ni hiari.</p>
-  <div class="wiz-steps"><span id="wzS1" class="on">1. Picha</span><span id="wzS2">2. Jina na bei</span><span id="wzS3">3. Maliza</span></div>
-  <div id="wzStep1">
-    <div class="field"><label data-i18n="wizPick">Chagua picha ya bidhaa</label><input type="file" id="wzPhotoFile" accept="image/*"></div>
-    <img class="wiz-photo-preview hidden" id="wzPhotoPreview" alt="">
-    <div class="wiz-help" data-i18n="wizDriveHelp">Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)</div>
-    <div class="field"><label data-i18n="wizLink">Link ya picha (kutoka Google Drive)</label><input id="wzPhotoLink" inputmode="url" placeholder="https://drive.google.com/file/d/…"></div>
-    <button class="btn btn-burg" id="wzTo2" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
-  </div>
-  <div id="wzStep2" class="hidden">
-    <div class="field"><label data-i18n="wizName">Jina la bidhaa *</label><input id="wzName" placeholder="Mf. Gauni jeupe la harusi"></div>
-    <div class="field"><label data-i18n="wizPrice">Bei (TZS) *</label><input id="wzPrice" inputmode="numeric" placeholder="Mf. 250000"></div>
-    <p style="font-size:13px;color:var(--muted);margin-bottom:12px" data-i18n="wizOptional">Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.</p>
-    <div class="field"><label data-i18n="wizCat">Aina</label><select id="wzCat"><option value="women">Wanawake</option><option value="men">Wanaume</option><option value="children">Watoto</option><option value="shoes">Viatu</option></select></div>
-    <div class="field"><label data-i18n="wizSizes">Size (mf. 44,46,48)</label><input id="wzSizes" placeholder="44,46,48"></div>
-    <div class="field"><label data-i18n="wizSale">Bei ya punguzo (TZS) — hiari</label><input id="wzSale" inputmode="numeric" placeholder=""></div>
-    <div class="field"><label data-i18n="wizDesc">Maelezo mafupi — hiari</label><textarea id="wzDesc" rows="2"></textarea></div>
-    <div class="field"><label data-i18n="wizVideo">Link ya video — hiari</label><input id="wzVideo" inputmode="url" placeholder="https://…"></div>
-    <button class="btn btn-burg" id="wzTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
-  </div>
-  <div id="wzStep3" class="hidden">
-    <div class="cart-item" style="margin-bottom:12px"><img id="wzPrevImg" alt=""><div class="ci-info"><div class="ci-name" id="wzPrevName"></div><div class="ci-size" id="wzPrevMeta"></div><div style="font-weight:800;margin-top:4px" id="wzPrevPrice"></div></div></div>
-    <div class="wiz-help" data-i18n="wizPasteHelp">1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.</div>
-    <button class="btn btn-burg" id="wzCopyBtn" style="width:100%;padding:13px;margin-bottom:8px">📋 <span data-i18n="wizCopy">Nakili mstari</span></button>
-    <button class="btn btn-ghost" id="wzSheetBtn" style="width:100%;padding:12px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
-  </div>
-</div>
+</section>
 
 <div class="drawer" id="accountDrawer" role="dialog" aria-label="Akaunti">
   <button class="drawer-close" data-close>✕</button>
