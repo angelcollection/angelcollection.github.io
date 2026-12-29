@@ -1,10 +1,12 @@
-/********** Angel Collection — photo + product backend **********
+/********** Angel Collection — photo + video + product backend **********
  * Deploy this as a Web App (Execute as: Me, Who has access: Anyone)
  * and put its URL in the Sheet's Settings tab, key "uploadUrl".
  * The shop (angelcollection.github.io) then posts new / edited
- * products here. Mum only picks a photo on her phone — this script
- * saves the photo to Drive, writes the Sheet row, and the shop shows
- * it within minutes. No Drive links, no copy-paste for mum.
+ * products here. Mum only picks a photo or a video (up to 2 minutes)
+ * on her phone — this script saves it to Drive, writes the Sheet
+ * row, and the shop shows it within minutes. No Drive links,
+ * no copy-paste for mum. A product can have a photo and/or a video.
+ * Categories are free text: whatever mum types is stored as-is.
  *
  * The shared key below is a spam deterrent only (it is visible in the
  * shop's code) — the real gate is the shop's PIN lock. The script only
@@ -51,14 +53,18 @@ function numOrEmpty(v) {
   return isNaN(n) ? '' : n;
 }
 
-/* dataUrl "data:image/jpeg;base64,..." -> public Drive file -> direct
-   thumbnail URL the shop can show in an <img>. */
-function savePhoto(dataUrl, name) {
-  var m = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/);
-  if (!m) throw new Error('bad photo');
-  var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || 'picha.jpg');
+/* dataUrl "data:image/jpeg;base64,..." or "data:video/mp4;base64,..."
+   -> public Drive file -> a URL the shop can use.
+   Photos return a direct thumbnail URL for <img>; videos return the
+   Drive download URL, which the shop plays inline in a <video>. */
+function saveFile(dataUrl, name) {
+  var m = String(dataUrl || '').match(/^data:((?:image|video)\/[a-zA-Z0-9.+-]+);base64,(.*)$/);
+  if (!m) throw new Error('bad file');
+  var isVideo = m[1].indexOf('video/') === 0;
+  var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name || (isVideo ? 'video.mp4' : 'picha.jpg'));
   var file = photoFolder().createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  if (isVideo) return 'https://drive.google.com/uc?id=' + file.getId() + '&export=download';
   return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200';
 }
 
@@ -73,19 +79,22 @@ function doPost(e) {
     if (body.action === 'save') {
       var id = String(body.id || '').trim();
       var photoUrl = String(body.photoUrl || '').trim();
-      if (body.photoData) photoUrl = savePhoto(body.photoData, body.photoName || 'picha.jpg');
-      if (!photoUrl) throw new Error('no photo');
+      if (body.photoData) photoUrl = saveFile(body.photoData, body.photoName || 'picha.jpg');
+      var videoUrl = String(body.videoUrl || '').trim();
+      if (body.videoData) videoUrl = saveFile(body.videoData, body.videoName || 'video.mp4');
+      /* A product needs a photo, a video, or both — either one is enough. */
+      if (!photoUrl && !videoUrl) throw new Error('no media');
       var name = String(body.name || '').trim();
       if (!name) throw new Error('no name');
       var row = [
         id || ('p' + new Date().getTime().toString(36)),
         photoUrl,
         name,
-        body.category || 'Women',
+        String(body.category || 'Women').trim(),
         numOrEmpty(body.price),
         String(body.sizes || '').trim(),
         numOrEmpty(body.stock),
-        String(body.videoUrl || '').trim(),
+        videoUrl,
         numOrEmpty(body.salePrice),
         numOrEmpty(body.discountPct),
         body.isNew ? 'TRUE' : 'FALSE',
@@ -97,11 +106,11 @@ function doPost(e) {
         var r = findRowById(sheet, id);
         if (r > 0) {
           sheet.getRange(r, 1, 1, row.length).setValues([row]);
-          return jsonOut({ ok: true, id: id, photoUrl: photoUrl, updated: true });
+          return jsonOut({ ok: true, id: id, photoUrl: photoUrl, videoUrl: videoUrl, updated: true });
         }
       }
       sheet.appendRow(row);
-      return jsonOut({ ok: true, id: row[0], photoUrl: photoUrl, updated: false });
+      return jsonOut({ ok: true, id: row[0], photoUrl: photoUrl, videoUrl: videoUrl, updated: false });
     }
 
     if (body.action === 'delete') {
