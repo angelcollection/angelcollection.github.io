@@ -515,6 +515,8 @@ function addToCart(p, size) {
   const found = cart.find(i => (i.id + '|' + (i.size == null ? '' : i.size)) === key);
   if (found) found.qty++; else cart.push({ id: p.id, size: size == null ? null : size, qty: 1 });
   setCart(cart);
+  /* The basket gives a little jump when a dress lands in it — the shop feels alive. */
+  ['#cartBtn', '#navCart'].forEach(sel => { const b = $(sel); if (!b) return; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); });
   toast(t('added'));
 }
 function renderCart() {
