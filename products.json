@@ -6,6 +6,9 @@
       "descEn": "Long dark brown evening gown, sheer lace sleeves, white roses.",
       "id": "gown-brown",
       "image": "gown-brown",
+      "photos": [
+        "gown-brown"
+      ],
       "isNew": false,
       "name": "Gauni la kahawia la jioni",
       "price": null,
@@ -23,6 +26,9 @@
       "descEn": "Pink and brown floral chiffon gown with a sparkly beaded waist belt.",
       "id": "gown-blush",
       "image": "gown-blush",
+      "photos": [
+        "gown-blush"
+      ],
       "isNew": false,
       "name": "Gauni la maua la chiffon",
       "price": null,
@@ -40,6 +46,9 @@
       "descEn": "Black lace tiered dress.",
       "id": "dress-black-lace",
       "image": "dress-black-lace",
+      "photos": [
+        "dress-black-lace"
+      ],
       "isNew": false,
       "name": "Gauni jeusi la lace",
       "price": null,
@@ -56,6 +65,9 @@
       "descEn": "White lace tiered dress.",
       "id": "dress-white-lace",
       "image": "dress-white-lace",
+      "photos": [
+        "dress-white-lace"
+      ],
       "isNew": false,
       "name": "Gauni jeupe la lace",
       "price": null,
@@ -72,6 +84,9 @@
       "descEn": "Black ruffle gown with a neck tie.",
       "id": "gown-black-ruffle",
       "image": "gown-black-ruffle",
+      "photos": [
+        "gown-black-ruffle"
+      ],
       "isNew": true,
       "name": "Gauni jeusi la ruffles",
       "price": 525000,
@@ -88,6 +103,9 @@
       "descEn": "Burgundy evening gown with a silver waist embellishment and thigh slit.",
       "id": "gown-burgundy",
       "image": "gown-burgundy",
+      "photos": [
+        "gown-burgundy"
+      ],
       "isNew": false,
       "name": "Gauni la burgundy la jioni",
       "price": null,

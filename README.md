@@ -29,7 +29,9 @@ Google account, shared with Mama as editor:
 https://docs.google.com/spreadsheets/d/1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmDewY/edit
 - Tab "Products": photo URL, name, category (Women/Men/Children/Shoes),
   price in TZS (blank = "Bei: uliza WhatsApp"), sizes, stock, video URL,
-  sale price, discount %, Mpya (new) flag, descriptions, size note.
+  sale price, discount %, Mpya (new) flag, descriptions, size note,
+  "one size" flag, and "extra photo URLs" (comma-separated) for the
+  extra angles of a product — the first photo is the cover.
 - Tab "Settings": key/value rows (tiktokUrl for the TikTok LIVE button).
 - The site reads the Sheet LIVE (gviz). When Mama edits a row in the
   Google Sheets app on her phone, the shop updates by itself in a few
@@ -52,7 +54,9 @@ https://docs.google.com/spreadsheets/d/1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmD
 - The owner area is a full page of its own: shop name + photo at the top,
   her products in a clean list with Edit on each, a big "Ongeza bidhaa"
   button, and Settings (TikTok link, PIN, secret word, fingerprint).
-- Adding / editing a product: pick a photo from her phone, name, price
+- Adding / editing a product: pick up to 5 photos from her phone (the
+  first is the cover in the shop grid; the others are extra angles the
+  customer swipes through in the product view), name, price
   (optional — empty means "uliza WhatsApp"), the rest optional. Saving
   posts to the upload backend (see below) — no Drive link, no Sheet
   paste. Deleting asks first. Mum never opens the Sheet or Drive.
@@ -60,9 +64,10 @@ https://docs.google.com/spreadsheets/d/1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmD
 ## Upload backend (Apps Script — `Code.gs`)
 The shop is static, so product writes go through a small Google Apps
 Script web app (`Code.gs` in this project) that runs as Collin: it
-receives the photo (compressed in the browser first) + product details,
-saves the photo to his Drive folder "Angel Collection Photos" (public
-link), and appends/updates the Sheet row by id. The shop shows the
+receives the photos (up to 5, compressed in the browser first) + product details,
+saves the photos to his Drive folder "Angel Collection Photos" (public
+links), and appends/updates the Sheet row by id — first photo in the
+"photo URL" column, the rest in "extra photo URLs". The shop shows the
 change within minutes. Deploy steps: `DEPLOY.md`. The shop reads the
 script's URL from the Sheet's Settings tab, key `uploadUrl` — until it
 is set, the owner page shows a "being set up" note and saving stays off.
@@ -108,3 +113,8 @@ products exactly when the Sheet is down.
   no sizes and one-size on (belts, socks) is orderable with no size
   choice; a product with no sizes and one-size off (a dress missing its
   sizes) is not orderable. `Code.gs` writes this column too.
+- The Products tab also has an `extra photo URLs` column: the extra
+  angles of a product, comma-separated Drive thumbnail URLs (the cover
+  stays in the `photo` column). `products.json` carries the same photos
+  as a `photos` array, cover first — a product with one photo has just
+  the cover and shows no gallery controls.

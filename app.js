@@ -27,11 +27,13 @@
    supported, 5 wrong tries = 15-min lockout. The secret-word reset box is
    unlabeled on purpose; only its SHA-256 hash is stored here — the word
    itself is never written in this file.
-   ADD PRODUCT wizard: photo + name + price only (rest optional, with
-   defaults). The shop cannot write to the Sheet itself, so the wizard
-   builds the exact Sheet row and copies it — mum pastes it into the next
-   empty row of the Products tab. Nothing here touches delivery
-   or rates — those are Collin's, in the Delivery tab. */
+   ADD PRODUCT wizard: up to 5 photos + name + price only (rest optional,
+   with defaults). The first photo is the cover in the shop grid; the
+   others are extra angles in the product view. The wizard posts to the
+   Apps Script backend (Code.gs), which saves the photos to Drive and
+   writes the Sheet row — mum never opens Drive or the Sheet. Nothing
+   here touches delivery or rates — those are Collin's, in the
+   Delivery tab. */
 'use strict';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -75,10 +77,10 @@ let DELIVERY = JSON.parse(JSON.stringify(DEFAULT_DELIVERY));
 const STRINGS = {
 sw: { install: 'Weka app', cart: 'Kikapu', heroTitle: 'Vaa kama malkia', heroSub: 'Nguo za kike kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa — nguo za kiume, watoto na viatu zinakuja.', shopNow: 'Anza kununua ↓', tiktokLive: 'Tazama LIVE TikTok', searchPh: 'Tafuta gauni au nguo…', emptyTitle: 'Bado hakuna bidhaa hapa', emptySub: 'Bidhaa mpya zinakuja — rudi tena hivi karibuni.', aboutTitle: 'Kuhusu duka', aboutText: 'Angel Collection ni duka la nguo za kike kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Dar es Salaam na maeneo ya jirani — ukiwa nje ya Dar es Salaam, uliza WhatsApp.', callUs: 'Tupigie:', footerNote: 'Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Dar es Salaam', shop: '🛍️ Duka', myCart: 'Kikapu changu', cartSub: 'Bidhaa zako zimehifadhiwa hapa. Andika eneo lako — delivery inaonekana hapa yenyewe. Oda inatumwa kwa WhatsApp, halafu unalipa kwa M-Pesa.', cartEmptyTitle: 'Kikapu chako kiko wazi', cartEmptySub: 'Chagua bidhaa unayopenda na uweke kikapuni.', total: 'Jumla', yourDetails: 'Taarifa zako', fName: 'Jina lako', fPhone: 'Namba ya simu (WhatsApp)', fTown: 'Mji / eneo lako', fTownPh: 'Mf. Masaki, Mikocheni, Kariakoo…', fArea: 'Anwani kamili ya delivery', fAreaPh: 'Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…', sendWa: 'Tuma oda kwa WhatsApp', payMpesa: 'Lipa kwa M-Pesa', mpesaScan: 'Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.', mpesaNote: 'Lipa kutoka mitandao yote na benki — si Vodacom tu.', iPaid: 'Nimelipa — Thibitisha WhatsApp', backShop: 'Rudi dukani', addCart: 'Weka kikapuni', ownerTitle: 'Eneo la mwenye duka', ownerSub: 'Hapa unaona bidhaa zote. Kuongeza bidhaa mpya: bonyeza "Ongeza bidhaa" — picha, jina na bei tu.', tabProducts: 'Bidhaa', tabSettings: 'Mipangilio',  openSheet: 'Fungua Google Sheet', sheetNote: 'Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.', tiktokNote: 'Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.', watchVideo: 'Tazama video', save: 'Hifadhi', securityTitle: 'Usalama', changePin: 'Badilisha PIN', regFinger: 'Washa alama ya kidole / uso', changeWord: 'Badilisha neno la siri',  accountTitle: 'Akaunti yangu', accountSub: 'Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.', saveAccount: 'Hifadhi akaunti', logout: 'Toka kwenye akaunti', installTitle: 'Weka app kwenye simu yako', useFinger: 'Tumia alama ya kidole / uso',
   all: 'Vyote', women: 'Wanawake', men: 'Wanaume', children: 'Watoto', shoes: 'Viatu', allSizes: 'Size zote', askWa: 'Bei: uliza WhatsApp', askShop: 'Size: uliza dukani', sizesLabel: 'Size', added: 'Imewekwa kikapuni ✓', chooseSize: 'Chagua size kwanza', needName: 'Andika jina lako', needPhone: 'Andika namba ya simu', needTown: 'Andika mji / eneo lako', needAddress: 'Andika anwani kamili ya delivery', needSize: 'Chagua size ya bidhaa', orderSent: 'Oda imetumwa WhatsApp ✓ — sasa subiri jumla kutoka Angel Collection.', paidOk: 'Asante! Angel Collection itathibitisha malipo yako WhatsApp.', copied: 'Imenakiliwa ✓',  pinSet: 'PIN yako imewekwa ✓', pinWrong: 'PIN si sahihi — jaribu tena', locked: 'Imefungwa kwa dakika ', pinChanged: 'PIN imebadilishwa ✓', wordChanged: 'Neno la siri limebadilishwa ✓', fingerOk: 'Alama ya kidole imewashwa ✓', fingerFail: 'Alama ya kidole haikufanya kazi — tumia PIN', enterPin: 'Weka PIN yako ya tarakimu 6', setPin: 'Weka PIN yako mpya (tarakimu 6)', confirmPin: 'Rudia PIN yako mpya', pinMismatch: 'PIN hazilingani — anza tena', enterCurrentPin: 'Weka PIN yako ya sasa', enterOldWord: 'Andika neno la siri la zamani', enterNewWord: 'Andika neno jipya la siri', confirmNewWord: 'Rudia neno jipya la siri', wordMismatch: 'Maneno hayalingani — anza tena', noStock: 'Hakuna stock', priceNoteAsk: 'Baadhi ya bidhaa bei yake utauliza WhatsApp — Angel Collection itajibu na jumla ya mwisho (gauni + delivery).', accountSaved: 'Akaunti imehifadhiwa ✓', loggedOut: 'Umetoka kwenye akaunti', productSaved: 'Bidhaa imehifadhiwa ✓', productDeleted: 'Bidhaa imefutwa',  ourProducts: 'Bidhaa zetu', trust1: '✓ Malipo ya M-Pesa', trust2: '✓ Delivery Dar es Salaam', trust3: '✓ Nguo kutoka Uturuki', saleFilter: '🔖 Punguzo',
-  accountNav: 'Ingia', loginSignup: 'Ingia / Jiandikishe', acctNote: 'Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.', myOrders: 'Oda zangu', noOrders: 'Hakuna oda bado.', hello: 'Karibu, ', needAcct: 'Jaza jina, simu na PIN ya tarakimu 4', payIntro: 'Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.', payStep1t: 'Tuma oda kwa WhatsApp', payStep1s: 'Bonyeza kitufe cha kijani chini.', payStep2t: 'Tunajibu na jumla', payStep2s: 'Bei ya bidhaa + delivery. Delivery inategemea mahali ulipo.', payStep3t: 'Lipa kwa M-Pesa', payStep3s: 'Lipa jumla hiyo kwa namba au QR hapa chini.', payStep4t: 'Tuma uthibitisho WhatsApp', payStep4s: 'Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.', tDress: 'Bidhaa', tDelivery: 'Delivery', tGrand: 'Jumla ya kulipa', delAsk: 'Uliza WhatsApp', delFinding: 'Inatafuta umbali wa delivery…', delUnknown: 'Hatukupata eneo hilo — delivery itajulikana WhatsApp.', delGpsFail: 'Hatukupata eneo lako — andika eneo kwa mkono.', useLocation: 'Tumia eneo langu', findDelivery: 'Tafuta delivery', totalNoteAsk: 'Jumla ya mwisho itathibitishwa WhatsApp.', addProduct: 'Ongeza bidhaa', addProductNote: 'Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.', wizTitle: 'Ongeza bidhaa', wizSub: 'Picha, jina na bei tu — mengine ni hiari.', wizPick: 'Chagua picha ya bidhaa', wizDriveHelp: 'Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)', wizLink: 'Link ya picha (kutoka Google Drive)', wizName: 'Jina la bidhaa *', wizPrice: 'Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"', wizOptional: 'Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.', wizCat: 'Aina', wizSizes: 'Size (mf. 44,46,48 au S,M,L)', wizSale: 'Bei ya punguzo (TZS) — hiari', wizDesc: 'Maelezo mafupi — hiari', wizVideo: 'Link ya video — hiari', wizPasteHelp: '1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.', wizCopy: 'Nakili mstari', next: 'Endelea →', wizBadLink: 'Link hii si ya picha — tumia link kutoka Google Drive', wizNeedPhoto: 'Weka link ya picha kwanza', wizNeedNamePrice: 'Andika jina la bidhaa na bei', wizCopied: 'Imenakiliwa ✓ — sasa bandika kwenye Sheet', orderStatusSent: 'Imetumwa WhatsApp ✓', orderStatusPaid: 'Imelipwa ✓', pricedItems: 'Bidhaa zenye bei', unpricedItems: 'Bidhaa bila bei', delOut: 'Eneo hilo liko nje ya Dar es Salaam — delivery itajulikana WhatsApp.', delBare: 'Andika eneo kamili — mf. barabara na eneo (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Eneo lako', delFound: 'Tumepata: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Tuma oda kwanza, halafu thibitisha malipo.', paidNeedCode: 'Andika namba ya muamala wa M-Pesa na kiasi ulicholipa.', txnCode: 'Namba ya muamala (M-Pesa)', amountPaid: 'Kiasi ulicholipa (TZS)', paidTitle: 'Umelipa? Thibitisha hapa', clearCart: 'Futa kikapu', cartCleared: 'Kikapu kimefutwa', noSizeAsk: 'Uliza dukani — bidhaa hii haina size bado', contactLine: 'Msaada? Tupigie 0713 626 943 • 0757 307 603 • @angelcollection_tz', missingFields: 'Tafadhali jaza: ', fNameShort: 'jina', fPhoneShort: 'simu', fTownShort: 'mji', fAreaShort: 'anwani', ownerWelcome: 'Karibu — hapa ndipo unaposimamia duka lako.', ownerProductsTitle: 'Bidhaa zako', ownerSettingsTitle: 'Mipangilio', tiktokLabel: 'Link ya TikTok LIVE', tiktokHelp: 'Wateja wakibonyeza "Tazama LIVE TikTok" dukani, wanaenda kwenye live yako.', ownerLock: 'Funga — toka kwenye eneo hili', editProduct: 'Hariri', deleteProduct: 'Futa', confirmDelete: 'Una uhakika unataka kufuta "{name}"? Kitendo hiki hakiwezi kutenduliwa.', yesDelete: 'Ndiyo, futa', cancel: 'Ghairi', formTitleAdd: 'Ongeza bidhaa', formTitleEdit: 'Hariri bidhaa', saveProduct: 'Hifadhi bidhaa ✓', saving: 'Inahifadhi…', needBackend: 'Upakiaji wa picha unaandaliwa bado — Collin anakamilisha usanidi, jaribu tena hivi karibuni.', photoHint: 'Chagua picha kutoka simu yako — itapakiwa yenyewe dukani, hakuna link wala kunakili.', photoRequired: 'Chagua picha au video ya bidhaa kwanza', wizPickVideo: 'Chagua video (hiari, hadi dakika 2)', videoHint: 'Video inapakiwa yenyewe dukani, kama picha — hadi dakika 2, hadi MB 20.', videoTooLong: 'Video ni ndefu kuliko dakika 2 — chagua fupi zaidi', videoTooBig: 'Video ni kubwa kuliko MB 20 — chagua ndogo zaidi', nameRequired: 'Andika jina la bidhaa', saveFailed: 'Haikuhifadhiwa — angalia mtandao na ujaribu tena.', tiktokSaved: 'Link ya TikTok imehifadhiwa ✓', startCode: 'Weka namba ya kuanza (Collin alikupa)', startCodeWrong: 'Namba si sahihi — jaribu tena', lockedOut: 'Umetoka kwenye eneo la mwenye duka', loading: 'Inapakia…', newBadge: 'Mpya', wizStock: 'Idadi iliyopo (hiari)', orderPrepared: 'Oda imetayarishwa ✓ — itume kwa WhatsApp, kisha rudi hapa kuthibitisha umetuma.', orderStatusPrepared: 'Imetayarishwa — haijatuma bado', confirmSendQ: 'Umetuma oda hii kwa WhatsApp?', confirmSendYes: 'Ndiyo, nimetuma ✓', confirmSendNo: 'Bado sijatuma', oneSize: 'Size moja', oneSizeCheck: 'Hakuna size — one size', removedNoSize: 'Bidhaa moja imeondolewa kikapuni — haina size, uliza dukani.', submitCode: 'Ingia →', acctPin: 'PIN (tarakimu 4)', typesWord: 'aina', totalWord: 'kwa jumla', stockLabel: 'Idadi', wizStep1: '1. Picha', wizStep2: '2. Jina na bei', wizStep3: '3. Maliza', saleWord: 'Punguzo', wasPrice: 'ilikuwa', remove: '✕ Ondoa', txnWord: 'Muamala', ownerBioNoteYes: 'Simu hii inasaidia alama ya kidole / uso.', ownerBioNoteNo: 'Simu hii haiungi alama ya kidole hapa — PIN inatosha.',  },
+  accountNav: 'Ingia', loginSignup: 'Ingia / Jiandikishe', acctNote: 'Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.', myOrders: 'Oda zangu', noOrders: 'Hakuna oda bado.', hello: 'Karibu, ', needAcct: 'Jaza jina, simu na PIN ya tarakimu 4', payIntro: 'Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.', payStep1t: 'Tuma oda kwa WhatsApp', payStep1s: 'Bonyeza kitufe cha kijani chini.', payStep2t: 'Tunajibu na jumla', payStep2s: 'Bei ya bidhaa + delivery. Delivery inategemea mahali ulipo.', payStep3t: 'Lipa kwa M-Pesa', payStep3s: 'Lipa jumla hiyo kwa namba au QR hapa chini.', payStep4t: 'Tuma uthibitisho WhatsApp', payStep4s: 'Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.', tDress: 'Bidhaa', tDelivery: 'Delivery', tGrand: 'Jumla ya kulipa', delAsk: 'Uliza WhatsApp', delFinding: 'Inatafuta umbali wa delivery…', delUnknown: 'Hatukupata eneo hilo — delivery itajulikana WhatsApp.', delGpsFail: 'Hatukupata eneo lako — andika eneo kwa mkono.', useLocation: 'Tumia eneo langu', findDelivery: 'Tafuta delivery', totalNoteAsk: 'Jumla ya mwisho itathibitishwa WhatsApp.', addProduct: 'Ongeza bidhaa', addProductNote: 'Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.', wizTitle: 'Ongeza bidhaa', wizSub: 'Picha, jina na bei tu — mengine ni hiari.', wizPick: 'Chagua picha za bidhaa (hadi 5)', wizDriveHelp: 'Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)', wizLink: 'Link ya picha (kutoka Google Drive)', wizName: 'Jina la bidhaa *', wizPrice: 'Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"', wizOptional: 'Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.', wizCat: 'Aina', wizSizes: 'Size (mf. 44,46,48 au S,M,L)', wizSale: 'Bei ya punguzo (TZS) — hiari', wizDesc: 'Maelezo mafupi — hiari', wizVideo: 'Link ya video — hiari', wizPasteHelp: '1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.', wizCopy: 'Nakili mstari', next: 'Endelea →', wizBadLink: 'Link hii si ya picha — tumia link kutoka Google Drive', wizNeedPhoto: 'Weka link ya picha kwanza', wizNeedNamePrice: 'Andika jina la bidhaa na bei', wizCopied: 'Imenakiliwa ✓ — sasa bandika kwenye Sheet', orderStatusSent: 'Imetumwa WhatsApp ✓', orderStatusPaid: 'Imelipwa ✓', pricedItems: 'Bidhaa zenye bei', unpricedItems: 'Bidhaa bila bei', delOut: 'Eneo hilo liko nje ya Dar es Salaam — delivery itajulikana WhatsApp.', delBare: 'Andika eneo kamili — mf. barabara na eneo (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Eneo lako', delFound: 'Tumepata: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Tuma oda kwanza, halafu thibitisha malipo.', paidNeedCode: 'Andika namba ya muamala wa M-Pesa na kiasi ulicholipa.', txnCode: 'Namba ya muamala (M-Pesa)', amountPaid: 'Kiasi ulicholipa (TZS)', paidTitle: 'Umelipa? Thibitisha hapa', clearCart: 'Futa kikapu', cartCleared: 'Kikapu kimefutwa', noSizeAsk: 'Uliza dukani — bidhaa hii haina size bado', contactLine: 'Msaada? Tupigie 0713 626 943 • 0757 307 603 • @angelcollection_tz', missingFields: 'Tafadhali jaza: ', fNameShort: 'jina', fPhoneShort: 'simu', fTownShort: 'mji', fAreaShort: 'anwani', ownerWelcome: 'Karibu — hapa ndipo unaposimamia duka lako.', ownerProductsTitle: 'Bidhaa zako', ownerSettingsTitle: 'Mipangilio', tiktokLabel: 'Link ya TikTok LIVE', tiktokHelp: 'Wateja wakibonyeza "Tazama LIVE TikTok" dukani, wanaenda kwenye live yako.', ownerLock: 'Funga — toka kwenye eneo hili', editProduct: 'Hariri', deleteProduct: 'Futa', confirmDelete: 'Una uhakika unataka kufuta "{name}"? Kitendo hiki hakiwezi kutenduliwa.', yesDelete: 'Ndiyo, futa', cancel: 'Ghairi', formTitleAdd: 'Ongeza bidhaa', formTitleEdit: 'Hariri bidhaa', saveProduct: 'Hifadhi bidhaa ✓', saving: 'Inahifadhi…', needBackend: 'Upakiaji wa picha unaandaliwa bado — Collin anakamilisha usanidi, jaribu tena hivi karibuni.', photoHint: 'Chagua hadi picha 5 kutoka simu yako — ya kwanza ndiyo inayoonekana dukani, nyingine ni pembe nyingine za gauni. Picha zinapakiwa zenyewe, hakuna link wala kunakili.', photoRequired: 'Chagua picha au video ya bidhaa kwanza', photosCount: 'Picha {n}', photoCover: 'Jalada', tooManyPhotos: 'Picha 5 tu kwa bidhaa — chagua chache zaidi', photosTooBig: 'Picha ni kubwa sana kwa pamoja (zaidi ya MB 20)', wizPickVideo: 'Chagua video (hiari, hadi dakika 2)', videoHint: 'Video inapakiwa yenyewe dukani, kama picha — hadi dakika 2, hadi MB 20.', videoTooLong: 'Video ni ndefu kuliko dakika 2 — chagua fupi zaidi', videoTooBig: 'Video ni kubwa kuliko MB 20 — chagua ndogo zaidi', nameRequired: 'Andika jina la bidhaa', saveFailed: 'Haikuhifadhiwa — angalia mtandao na ujaribu tena.', tiktokSaved: 'Link ya TikTok imehifadhiwa ✓', startCode: 'Weka namba ya kuanza (Collin alikupa)', startCodeWrong: 'Namba si sahihi — jaribu tena', lockedOut: 'Umetoka kwenye eneo la mwenye duka', loading: 'Inapakia…', newBadge: 'Mpya', wizStock: 'Idadi iliyopo (hiari)', orderPrepared: 'Oda imetayarishwa ✓ — itume kwa WhatsApp, kisha rudi hapa kuthibitisha umetuma.', orderStatusPrepared: 'Imetayarishwa — haijatuma bado', confirmSendQ: 'Umetuma oda hii kwa WhatsApp?', confirmSendYes: 'Ndiyo, nimetuma ✓', confirmSendNo: 'Bado sijatuma', oneSize: 'Size moja', oneSizeCheck: 'Hakuna size — one size', removedNoSize: 'Bidhaa moja imeondolewa kikapuni — haina size, uliza dukani.', submitCode: 'Ingia →', acctPin: 'PIN (tarakimu 4)', typesWord: 'aina', totalWord: 'kwa jumla', stockLabel: 'Idadi', wizStep1: '1. Picha', wizStep2: '2. Jina na bei', wizStep3: '3. Maliza', saleWord: 'Punguzo', wasPrice: 'ilikuwa', remove: '✕ Ondoa', txnWord: 'Muamala', ownerBioNoteYes: 'Simu hii inasaidia alama ya kidole / uso.', ownerBioNoteNo: 'Simu hii haiungi alama ya kidole hapa — PIN inatosha.',  },
 en: { install: 'Get app', cart: 'Cart', heroTitle: 'Dress like a queen', heroSub: "Women's fashion from Turkey, Dar es Salaam. Shop online, pay with M-Pesa — men's, children's and shoes coming soon.", shopNow: 'Start shopping ↓', tiktokLive: 'Watch LIVE on TikTok', searchPh: 'Search dresses or clothes…', emptyTitle: 'Nothing here yet', emptySub: 'New items are coming — check back soon.', aboutTitle: 'About the shop', aboutText: "Angel Collection is a women's fashion shop from Turkey. Find us in Mikocheni kwa Nyerere and Mwenge TRA, Dar es Salaam. We deliver in Dar es Salaam and nearby areas — outside Dar es Salaam, ask on WhatsApp.", callUs: 'Call us:', footerNote: 'Shop online • Pay with M-Pesa • Delivery in Dar es Salaam', shop: '🛍️ Shop', myCart: 'My cart', cartSub: 'Your items are saved here. Type your area — the delivery price appears by itself. The order goes to WhatsApp, then you pay with M-Pesa.', cartEmptyTitle: 'Your cart is empty', cartEmptySub: 'Choose an item you love and add it to the cart.', total: 'Total', yourDetails: 'Your details', fName: 'Your name', fPhone: 'Phone number (WhatsApp)', fTown: 'Your town / area', fTownPh: 'E.g. Masaki, Mikocheni, Kariakoo…', fArea: 'Full delivery address', fAreaPh: 'E.g. Mikocheni, Rose Garden Road — house number, gate…', sendWa: 'Send order on WhatsApp', payMpesa: 'Pay with M-Pesa', mpesaScan: 'Scan this QR or type the number — it works from all networks and banks.', mpesaNote: 'Pay from all networks and banks — not Vodacom only.', iPaid: 'I have paid — Confirm on WhatsApp', backShop: 'Back to shop', addCart: 'Add to cart', ownerTitle: 'Owner area', ownerSub: 'See all products here. To add a new product, tap "Add product" — photo, name and price only.', tabProducts: 'Products', tabSettings: 'Settings',  openSheet: 'Open Google Sheet', sheetNote: 'Change products in the Google Sheet — add, delete or change prices, sizes and stock. When you finish, the shop updates itself after a few minutes.', tiktokNote: 'The TikTok LIVE link is set in the Google Sheet — on the "Settings" tab, write the link on the tiktokUrl row.', watchVideo: 'Watch video', save: 'Save', securityTitle: 'Security', changePin: 'Change PIN', regFinger: 'Turn on fingerprint / face', changeWord: 'Change secret word',  accountTitle: 'My account', accountSub: 'Make an account so your cart is saved — or keep shopping as a guest.', saveAccount: 'Save account', logout: 'Log out', installTitle: 'Put the app on your phone', useFinger: 'Use fingerprint / face',
   all: 'All', women: 'Women', men: 'Men', children: 'Children', shoes: 'Shoes', allSizes: 'All sizes', askWa: 'Price: ask on WhatsApp', askShop: 'Size: ask in the shop', sizesLabel: 'Sizes', added: 'Added to cart ✓', chooseSize: 'Choose a size first', needName: 'Write your name', needPhone: 'Write your phone number', needTown: 'Write your town / area', needAddress: 'Write the full delivery address', needSize: 'Choose the product size', orderSent: 'Order sent on WhatsApp ✓ — now wait for the total from Angel Collection.', paidOk: 'Thank you! Angel Collection will confirm your payment on WhatsApp.', copied: 'Copied ✓',  pinSet: 'Your PIN is set ✓', pinWrong: 'Wrong PIN — try again', locked: 'Locked for ', pinChanged: 'PIN changed ✓', wordChanged: 'Secret word changed ✓', fingerOk: 'Fingerprint turned on ✓', fingerFail: 'Fingerprint did not work — use your PIN', enterPin: 'Enter your 6-digit PIN', setPin: 'Set your new PIN (6 digits)', confirmPin: 'Repeat your new PIN', pinMismatch: 'PINs do not match — start again', enterCurrentPin: 'Enter your current PIN', enterOldWord: 'Type the old secret word', enterNewWord: 'Type the new secret word', confirmNewWord: 'Repeat the new secret word', wordMismatch: 'Words do not match — start again', noStock: 'Out of stock', priceNoteAsk: 'Some items have no price here — ask on WhatsApp. Angel Collection will reply with the final total (dress + delivery).', accountSaved: 'Account saved ✓', loggedOut: 'Logged out', productSaved: 'Product saved ✓', productDeleted: 'Product deleted',  ourProducts: 'Our products', trust1: '✓ M-Pesa payment', trust2: '✓ Delivery in Dar es Salaam', trust3: '✓ Clothes from Turkey', saleFilter: '🔖 Sale',
-  accountNav: 'Log in', loginSignup: 'Log in / Sign up', acctNote: 'Your account lives on your phone — only yours. If you change phones, sign up again.', myOrders: 'My orders', noOrders: 'No orders yet.', hello: 'Welcome, ', needAcct: 'Fill name, phone and a 4-digit PIN', payIntro: 'Paying is simple — just 4 steps, and you pay after you get the total.', payStep1t: 'Send your order on WhatsApp', payStep1s: 'Tap the green button below.', payStep2t: 'We reply with the total', payStep2s: 'Item + delivery. Delivery depends on where you live.', payStep3t: 'Pay with M-Pesa', payStep3s: 'Pay that total with the number or QR below.', payStep4t: 'Send the confirmation on WhatsApp', payStep4s: 'Send a screenshot of the payment — we confirm and send your dress.', tDress: 'Items', tDelivery: 'Delivery', tGrand: 'Total to pay', delAsk: 'Ask on WhatsApp', delFinding: 'Checking the delivery distance…', delUnknown: 'We could not find that place — delivery will be confirmed on WhatsApp.', delGpsFail: 'We could not get your location — please type your area.', useLocation: 'Use my location', findDelivery: 'Find delivery', totalNoteAsk: 'The final total will be confirmed on WhatsApp.', addProduct: 'Add product', addProductNote: 'Adding a product is simple: photo, name and price only — the rest is optional.', wizTitle: 'Add product', wizSub: 'Photo, name and price only — the rest is optional.', wizPick: 'Choose the product photo', wizDriveHelp: 'For the photo to show in the shop: 1. Open Google Drive, upload this photo. 2. Tap ⋮ on the photo → Share → Copy link. 3. Paste the link below. (The photo above is just a preview — the link is what the shop uses.)', wizLink: 'Photo link (from Google Drive)', wizName: 'Product name *', wizPrice: 'Price (TZS) — leave empty and the shop says "ask on WhatsApp"', wizOptional: 'These below are optional — leave them empty and the shop uses the usual defaults.', wizCat: 'Category', wizSizes: 'Sizes (e.g. 44,46,48 or S,M,L)', wizSale: 'Sale price (TZS) — optional', wizDesc: 'Short description — optional', wizVideo: 'Video link — optional', wizPasteHelp: '1. Tap "Copy row". 2. Open the Google Sheet. 3. Tap the first cell of an empty row and paste. 4. Wait a few minutes — the product appears in the shop.', wizCopy: 'Copy row', next: 'Continue →', wizBadLink: 'That link is not a photo — use a link from Google Drive', wizNeedPhoto: 'Add the photo link first', wizNeedNamePrice: 'Write the product name and price', wizCopied: 'Copied ✓ — now paste it into the Sheet', orderStatusSent: 'Sent on WhatsApp ✓', orderStatusPaid: 'Paid ✓', pricedItems: 'Priced items', unpricedItems: 'Unpriced items', delOut: 'That place is outside Dar es Salaam — delivery will be confirmed on WhatsApp.', delBare: 'Type a full address — e.g. street and area (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Your location', delFound: 'Found: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Send the order first, then confirm payment.', paidNeedCode: 'Enter the M-Pesa transaction code and the amount you paid.', txnCode: 'Transaction code (M-Pesa)', amountPaid: 'Amount you paid (TZS)', paidTitle: 'Have you paid? Confirm here', clearCart: 'Clear cart', cartCleared: 'Cart cleared', noSizeAsk: 'Ask in the shop — this item has no size yet', contactLine: 'Need help? Call 0713 626 943 • 0757 307 603 • @angelcollection_tz', missingFields: 'Please fill in: ', fNameShort: 'name', fPhoneShort: 'phone', fTownShort: 'town', fAreaShort: 'address', ownerWelcome: 'Welcome — this is where you run your shop.', ownerProductsTitle: 'Your products', ownerSettingsTitle: 'Settings', tiktokLabel: 'TikTok LIVE link', tiktokHelp: 'When customers tap "Watch LIVE on TikTok" in the shop, they go to your live.', ownerLock: 'Lock — leave this area', editProduct: 'Edit', deleteProduct: 'Delete', confirmDelete: 'Are you sure you want to delete "{name}"? This cannot be undone.', yesDelete: 'Yes, delete', cancel: 'Cancel', formTitleAdd: 'Add product', formTitleEdit: 'Edit product', saveProduct: 'Save product ✓', saving: 'Saving…', needBackend: 'Photo upload is still being set up — Collin is finishing it, please try again soon.', photoHint: 'Pick a photo from your phone — it uploads itself to the shop, no link and no copying.', photoRequired: 'Choose a product photo or video first', wizPickVideo: 'Choose a video (optional, up to 2 minutes)', videoHint: 'The video uploads itself to the shop, like the photo — up to 2 minutes, up to 20 MB.', videoTooLong: 'Video is longer than 2 minutes — choose a shorter one', videoTooBig: 'Video is bigger than 20 MB — choose a smaller one', nameRequired: 'Write the product name', saveFailed: 'Not saved — check your connection and try again.', tiktokSaved: 'TikTok link saved ✓', startCode: 'Enter the start code (Collin gave it to you)', startCodeWrong: 'Wrong code — try again', lockedOut: 'You have left the owner area', loading: 'Loading…', newBadge: 'New', wizStock: 'Stock available (optional)', orderPrepared: 'Order prepared ✓ — send it on WhatsApp, then come back here to confirm you sent it.', orderStatusPrepared: 'Prepared — not sent yet', confirmSendQ: 'Did you send this order on WhatsApp?', confirmSendYes: 'Yes, I sent it ✓', confirmSendNo: 'Not yet', oneSize: 'One size', oneSizeCheck: 'No size needed — one size', removedNoSize: 'One item was removed from your cart — it has no size, ask in the shop.', submitCode: 'Continue →', acctPin: 'PIN (4 digits)', typesWord: 'items', totalWord: 'in total', stockLabel: 'Stock', wizStep1: '1. Photo', wizStep2: '2. Name and price', wizStep3: '3. Done', saleWord: 'Sale', wasPrice: 'was', remove: '✕ Remove', txnWord: 'Transaction', ownerBioNoteYes: 'This phone supports fingerprint / face.', ownerBioNoteNo: 'This phone does not support fingerprint here — the PIN is enough.',  },
+  accountNav: 'Log in', loginSignup: 'Log in / Sign up', acctNote: 'Your account lives on your phone — only yours. If you change phones, sign up again.', myOrders: 'My orders', noOrders: 'No orders yet.', hello: 'Welcome, ', needAcct: 'Fill name, phone and a 4-digit PIN', payIntro: 'Paying is simple — just 4 steps, and you pay after you get the total.', payStep1t: 'Send your order on WhatsApp', payStep1s: 'Tap the green button below.', payStep2t: 'We reply with the total', payStep2s: 'Item + delivery. Delivery depends on where you live.', payStep3t: 'Pay with M-Pesa', payStep3s: 'Pay that total with the number or QR below.', payStep4t: 'Send the confirmation on WhatsApp', payStep4s: 'Send a screenshot of the payment — we confirm and send your dress.', tDress: 'Items', tDelivery: 'Delivery', tGrand: 'Total to pay', delAsk: 'Ask on WhatsApp', delFinding: 'Checking the delivery distance…', delUnknown: 'We could not find that place — delivery will be confirmed on WhatsApp.', delGpsFail: 'We could not get your location — please type your area.', useLocation: 'Use my location', findDelivery: 'Find delivery', totalNoteAsk: 'The final total will be confirmed on WhatsApp.', addProduct: 'Add product', addProductNote: 'Adding a product is simple: photo, name and price only — the rest is optional.', wizTitle: 'Add product', wizSub: 'Photo, name and price only — the rest is optional.', wizPick: 'Choose the product photos (up to 5)', wizDriveHelp: 'For the photo to show in the shop: 1. Open Google Drive, upload this photo. 2. Tap ⋮ on the photo → Share → Copy link. 3. Paste the link below. (The photo above is just a preview — the link is what the shop uses.)', wizLink: 'Photo link (from Google Drive)', wizName: 'Product name *', wizPrice: 'Price (TZS) — leave empty and the shop says "ask on WhatsApp"', wizOptional: 'These below are optional — leave them empty and the shop uses the usual defaults.', wizCat: 'Category', wizSizes: 'Sizes (e.g. 44,46,48 or S,M,L)', wizSale: 'Sale price (TZS) — optional', wizDesc: 'Short description — optional', wizVideo: 'Video link — optional', wizPasteHelp: '1. Tap "Copy row". 2. Open the Google Sheet. 3. Tap the first cell of an empty row and paste. 4. Wait a few minutes — the product appears in the shop.', wizCopy: 'Copy row', next: 'Continue →', wizBadLink: 'That link is not a photo — use a link from Google Drive', wizNeedPhoto: 'Add the photo link first', wizNeedNamePrice: 'Write the product name and price', wizCopied: 'Copied ✓ — now paste it into the Sheet', orderStatusSent: 'Sent on WhatsApp ✓', orderStatusPaid: 'Paid ✓', pricedItems: 'Priced items', unpricedItems: 'Unpriced items', delOut: 'That place is outside Dar es Salaam — delivery will be confirmed on WhatsApp.', delBare: 'Type a full address — e.g. street and area (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Your location', delFound: 'Found: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Send the order first, then confirm payment.', paidNeedCode: 'Enter the M-Pesa transaction code and the amount you paid.', txnCode: 'Transaction code (M-Pesa)', amountPaid: 'Amount you paid (TZS)', paidTitle: 'Have you paid? Confirm here', clearCart: 'Clear cart', cartCleared: 'Cart cleared', noSizeAsk: 'Ask in the shop — this item has no size yet', contactLine: 'Need help? Call 0713 626 943 • 0757 307 603 • @angelcollection_tz', missingFields: 'Please fill in: ', fNameShort: 'name', fPhoneShort: 'phone', fTownShort: 'town', fAreaShort: 'address', ownerWelcome: 'Welcome — this is where you run your shop.', ownerProductsTitle: 'Your products', ownerSettingsTitle: 'Settings', tiktokLabel: 'TikTok LIVE link', tiktokHelp: 'When customers tap "Watch LIVE on TikTok" in the shop, they go to your live.', ownerLock: 'Lock — leave this area', editProduct: 'Edit', deleteProduct: 'Delete', confirmDelete: 'Are you sure you want to delete "{name}"? This cannot be undone.', yesDelete: 'Yes, delete', cancel: 'Cancel', formTitleAdd: 'Add product', formTitleEdit: 'Edit product', saveProduct: 'Save product ✓', saving: 'Saving…', needBackend: 'Photo upload is still being set up — Collin is finishing it, please try again soon.', photoHint: 'Pick up to 5 photos from your phone — the first is the cover in the shop, the others are extra angles. Photos upload themselves, no link and no copying.', photoRequired: 'Choose a product photo or video first', photosCount: '{n} photos', photoCover: 'Cover', tooManyPhotos: 'Only 5 photos per product — choose fewer', photosTooBig: 'The photos are too big together (over 20 MB)', wizPickVideo: 'Choose a video (optional, up to 2 minutes)', videoHint: 'The video uploads itself to the shop, like the photo — up to 2 minutes, up to 20 MB.', videoTooLong: 'Video is longer than 2 minutes — choose a shorter one', videoTooBig: 'Video is bigger than 20 MB — choose a smaller one', nameRequired: 'Write the product name', saveFailed: 'Not saved — check your connection and try again.', tiktokSaved: 'TikTok link saved ✓', startCode: 'Enter the start code (Collin gave it to you)', startCodeWrong: 'Wrong code — try again', lockedOut: 'You have left the owner area', loading: 'Loading…', newBadge: 'New', wizStock: 'Stock available (optional)', orderPrepared: 'Order prepared ✓ — send it on WhatsApp, then come back here to confirm you sent it.', orderStatusPrepared: 'Prepared — not sent yet', confirmSendQ: 'Did you send this order on WhatsApp?', confirmSendYes: 'Yes, I sent it ✓', confirmSendNo: 'Not yet', oneSize: 'One size', oneSizeCheck: 'No size needed — one size', removedNoSize: 'One item was removed from your cart — it has no size, ask in the shop.', submitCode: 'Continue →', acctPin: 'PIN (4 digits)', typesWord: 'items', totalWord: 'in total', stockLabel: 'Stock', wizStep1: '1. Photo', wizStep2: '2. Name and price', wizStep3: '3. Done', saleWord: 'Sale', wasPrice: 'was', remove: '✕ Remove', txnWord: 'Transaction', ownerBioNoteYes: 'This phone supports fingerprint / face.', ownerBioNoteNo: 'This phone does not support fingerprint here — the PIN is enough.',  },
 };
 
 let lang = localStorage.getItem(LS.lang) || 'sw';
@@ -100,6 +102,25 @@ function imgFor(p) {
   if (p.image && window.AC_IMAGES && window.AC_IMAGES[p.image]) return window.AC_IMAGES[p.image];
   if (p.photoUrl) return p.photoUrl;
   return '';
+}
+/* One photo reference (an image key like 'gown-brown', or a Drive URL)
+   -> the URL an <img> can use. */
+function photoSrc(ref) {
+  if (!ref) return '';
+  if (window.AC_IMAGES && window.AC_IMAGES[ref]) return window.AC_IMAGES[ref];
+  return /^https?:\/\//.test(ref) ? ref : '';
+}
+/* All photos of a product, cover first. p.photos holds the raw refs
+   (cover, then the extra angles from the Sheet's "extra photo URLs"
+   column). A product with one photo returns just the cover — the
+   gallery controls stay hidden for it. */
+function productPhotos(p) {
+  if (!p) return [];
+  const list = [];
+  if (Array.isArray(p.photos)) p.photos.forEach(r => { const s = photoSrc(r); if (s && !list.includes(s)) list.push(s); });
+  const cover = imgFor(p);
+  if (cover && !list.includes(cover)) list.unshift(cover);
+  return list;
 }
 /* A video the shop can play inline: a direct video file, or a Google
    Drive file served through the uc download link (what the upload
@@ -145,6 +166,7 @@ function canOrder(p) { return !!p && (((p.sizes || []).length > 0) || !!p.oneSiz
 function normalizeProduct(p) {
   if (!p) return p;
   p.sizes = (p.sizes || []).map(normSizeToken).filter(Boolean);
+  if (Array.isArray(p.photos)) p.photos = p.photos.map(x => String(x || '').trim()).filter(Boolean);
   p.oneSize = !!p.oneSize;
   p.category = String(p.category || 'Women').trim().toLowerCase();
   return p;
@@ -153,10 +175,17 @@ function parseSheetProducts(rows) {
   return rows.filter(r => r['name']).map(r => {
     const photo = String(r['photo'] || r['photo url'] || '').trim();
     const isKey = !!(photo && window.AC_IMAGES && window.AC_IMAGES[photo]);
+    /* Extra angles live in the "extra photo URLs" column (comma
+       separated). Cover first, then the extras, no duplicates. */
+    const extras = String(r['extra photo urls'] || '').split(',').map(s => s.trim()).filter(Boolean);
+    const photos = [];
+    if (photo) photos.push(photo);
+    extras.forEach(u => { if (!photos.includes(u)) photos.push(u); });
     return {
       id: String(r['id'] || '').trim() || ('p' + Math.random().toString(36).slice(2)),
       image: isKey ? photo : undefined,
       photoUrl: (!isKey && /^https?:\/\//.test(photo)) ? photo : undefined,
+      photos: photos.length ? photos : undefined,
       name: r['name'],
       category: String(r['category'] || 'women').toLowerCase(),
       price: numOrNull(r['price (tzs)']),
@@ -384,7 +413,36 @@ $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 
 /* ---------- product modal ---------- */
-let modalProduct = null, modalSize = null;
+let modalProduct = null, modalSize = null, modalPhotoIdx = 0;
+/* Show one photo of the open product in the gallery: the counter,
+   dots and arrows only appear when the product has more than one
+   photo — a single photo looks exactly as it did before. */
+function showModalPhoto() {
+  const p = modalProduct;
+  if (!p) return;
+  const photos = productPhotos(p);
+  if (!photos.length) { $('#pmImg').removeAttribute('src'); $('#pmImg').closest('.pmodal-img').style.display = 'none'; return; }
+  modalPhotoIdx = Math.max(0, Math.min(modalPhotoIdx, photos.length - 1));
+  $('#pmImg').src = photos[modalPhotoIdx];
+  $('#pmImg').alt = p.name;
+  $('#pmImg').closest('.pmodal-img').style.display = '';
+  const multi = photos.length > 1;
+  $('#pmGalCount').classList.toggle('hidden', !multi);
+  $('#pmGalPrev').classList.toggle('hidden', !multi);
+  $('#pmGalNext').classList.toggle('hidden', !multi);
+  $('#pmGalDots').classList.toggle('hidden', !multi);
+  if (multi) {
+    $('#pmGalCount').textContent = (modalPhotoIdx + 1) + ' / ' + photos.length;
+    $('#pmGalDots').innerHTML = photos.map((_, i) => `<button type="button" data-i="${i}" class="${i === modalPhotoIdx ? 'on' : ''}" aria-label="${i + 1}"></button>`).join('');
+    $$('#pmGalDots button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); modalPhotoIdx = Number(b.dataset.i); showModalPhoto(); }));
+  }
+}
+function galStep(d) {
+  const photos = modalProduct ? productPhotos(modalProduct) : [];
+  if (photos.length < 2) return;
+  modalPhotoIdx = (modalPhotoIdx + d + photos.length) % photos.length;
+  showModalPhoto();
+}
 /* Re-apply the current language to the open product dialog — its text
    is set by code when it opens, so a language change while it is open
    would otherwise leave it in the old language. */
@@ -400,20 +458,36 @@ function refreshModalText() {
 }
 function openProduct(p) {
   modalProduct = p; modalSize = p.sizes && p.sizes[0] != null ? p.sizes[0] : null;
-  $('#pmImg').src = imgFor(p); $('#pmImg').alt = p.name;
+  modalPhotoIdx = 0;
+  showModalPhoto();
   $('#pmName').textContent = p.name;
   refreshModalText();
   const pv = $('#pmVideo'), pvp = $('#pmVideoPlayer');
   if (p.videoUrl && isPlayableVideo(p.videoUrl)) { pvp.src = p.videoUrl; pvp.classList.remove('hidden'); pv.classList.add('hidden'); }
   else if (p.videoUrl) { pvp.removeAttribute('src'); pvp.classList.add('hidden'); pv.href = p.videoUrl; pv.classList.remove('hidden'); }
   else { pvp.removeAttribute('src'); pvp.classList.add('hidden'); pv.classList.add('hidden'); }
-  $('#pmImg').closest('.pmodal-img').style.display = imgFor(p) ? '' : 'none';
   const sp = $('#pmSizePick');
   sp.innerHTML = (p.sizes && p.sizes.length) ? p.sizes.map(s => `<button data-size="${s}" class="${modalSize === s ? 'on' : ''}">${s}</button>`).join('') : '';
   $$('button', sp).forEach(b => b.addEventListener('click', () => { modalSize = b.dataset.size; $$('button', sp).forEach(x => x.classList.toggle('on', x === b)); }));
   openDrawer($('#productModal'));
 }
 $('#pmAdd').addEventListener('click', () => { if ($('#pmAdd').disabled) return; if (modalProduct) addToCart(modalProduct, modalSize); });
+$('#pmGalPrev').addEventListener('click', e => { e.stopPropagation(); galStep(-1); });
+$('#pmGalNext').addEventListener('click', e => { e.stopPropagation(); galStep(1); });
+/* Swipe left/right through the photos (touch). A short drag is a tap,
+   not a swipe — it must not change the photo. */
+let galTouchX = null;
+const galBox = document.querySelector('.pmodal-img');
+if (galBox) {
+  galBox.addEventListener('touchstart', e => { galTouchX = e.changedTouches[0].clientX; }, { passive: true });
+  galBox.addEventListener('touchend', e => {
+    if (galTouchX == null) return;
+    const dx = e.changedTouches[0].clientX - galTouchX;
+    galTouchX = null;
+    if (Math.abs(dx) < 40) return;
+    galStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
 
 /* ---------- cart (per customer) ---------- */
 function normPhone(p) { const d = String(p || '').replace(/\D/g, ''); if (d.length === 12 && d.startsWith('255')) return '0' + d.slice(3); return d; }
@@ -750,9 +824,18 @@ async function routeKm(lat, lon) {
   return data.routes[0].distance / 1000;
 }
 let delTimer = null, delSeq = 0, delSkipNext = false, delAutoFor = '';
+/* The delivery lookup reads the FULL address when the customer typed
+   one (the "Anwani" field), otherwise the town/area field. Either
+   field can trigger it — typing the full address alone must price the
+   delivery just as typing the town does. */
+function deliveryQuery() {
+  const a = ($('#coArea') && $('#coArea').value.trim()) || '';
+  const tw = ($('#coTown') && $('#coTown').value.trim()) || '';
+  return a || tw;
+}
 function scheduleDeliveryLookup() {
   clearTimeout(delTimer);
-  delTimer = setTimeout(() => lookupDelivery($('#coTown').value.trim()), 800);
+  delTimer = setTimeout(() => lookupDelivery(deliveryQuery()), 800);
 }
 async function lookupDelivery(q) {
   const mySeq = ++delSeq;
@@ -787,12 +870,12 @@ function lookupDeliveryGPS() {
   }, () => { delState = { status: 'unknown', km: null, fee: null, label: '', short: '' }; renderDelivery(); toast(t('delGpsFail')); }, { timeout: 15000 });
 }
 function renderDelivery() {
-  /* Self-healing: if the town field already holds an address but no
+  /* Self-healing: if an address field already holds an address but no
      lookup ever ran (the browser filled it in without firing an input
      event, or the value was set without events), start one now instead
      of leaving the delivery line on "—" forever. */
   if (delState.status === 'idle') {
-    const tv = ($('#coTown') && $('#coTown').value.trim()) || '';
+    const tv = deliveryQuery();
     if (tv.length >= 3 && tv !== delAutoFor) { delAutoFor = tv; scheduleDeliveryLookup(); }
     else if (tv.length < 3) { delAutoFor = ''; }
   }
@@ -838,15 +921,27 @@ function renderDelivery() {
    line stuck on "—". */
 function townChanged() {
   if (delSkipNext) { delSkipNext = false; return; }
-  /* Clearing the town must clear the delivery price at once — the old
-     total must not linger while the debounced lookup waits 800 ms. */
-  if (!$('#coTown').value.trim()) { clearTimeout(delTimer); lookupDelivery(''); return; }
+  /* Clearing the fields must clear the delivery price at once — the old
+     total must not linger while the debounced lookup waits 800 ms.
+     Only clear when BOTH fields are empty: the full address alone is
+     enough to price a delivery. */
+  if (!deliveryQuery()) { clearTimeout(delTimer); lookupDelivery(''); return; }
+  scheduleDeliveryLookup();
+}
+/* The full-address field triggers the lookup exactly like the town
+   field does — it does not share the GPS one-time skip (GPS never
+   writes into this field). */
+function areaChanged() {
+  if (!deliveryQuery()) { clearTimeout(delTimer); lookupDelivery(''); return; }
   scheduleDeliveryLookup();
 }
 $('#coTown').addEventListener('input', townChanged);
 $('#coTown').addEventListener('change', townChanged);
 $('#coTown').addEventListener('blur', townChanged);
-$('#findDelBtn').addEventListener('click', () => { delSkipNext = false; lookupDelivery($('#coTown').value.trim()); });
+$('#coArea').addEventListener('input', areaChanged);
+$('#coArea').addEventListener('change', areaChanged);
+$('#coArea').addEventListener('blur', areaChanged);
+$('#findDelBtn').addEventListener('click', () => { delSkipNext = false; lookupDelivery(deliveryQuery()); });
 $('#gpsBtn').addEventListener('click', lookupDeliveryGPS);
 /* The order button stays disabled until name, phone, town and full
    address are all filled — and the hint names exactly what is missing. */
@@ -1138,7 +1233,16 @@ function showShopPage() {
 }
 function lockOwner() { ownerUnlocked = false; showShopPage(); toast(t('lockedOut')); }
 function openOwner() { ownerUnlocked = true; closeAll(); showOwnerPage(); }
-window.addEventListener('hashchange', () => { if (location.hash !== '#owner' && ownerUnlocked) lockOwner(); });
+window.addEventListener('hashchange', () => {
+  if (location.hash !== '#owner' && ownerUnlocked) {
+    /* Never throw Mum out of a half-filled product form on a stray hash
+       change (e.g. the phone's back gesture while the form is open):
+       close the form back to her product list, stay in the owner area,
+       and put the hash back — her owner session is never lost mid-form. */
+    if (!$('#ownerForm').classList.contains('hidden')) { closeForm(); history.replaceState(null, '', '#owner'); return; }
+    lockOwner();
+  }
+});
 $('#ownerBackBtn').addEventListener('click', lockOwner);
 $('#ownerLockBtn').addEventListener('click', lockOwner);
 function updateBackendNote() {
@@ -1154,9 +1258,9 @@ function updateBioNote() {
 }
 function renderOwnerList() {
   const list = effProducts();
-  $('#ownerList').innerHTML = list.map(p => { const s = saleInfo(p); return `<div class="own-row">
+  $('#ownerList').innerHTML = list.map(p => { const s = saleInfo(p); const ph = productPhotos(p).length; return `<div class="own-row">
     <img src="${imgFor(p)}" alt="">
-    <div class="or-info"><div class="or-name">${esc(p.name)}</div><div class="or-meta">${catLabel(p.category)} • ${p.price ? fmtTZS(p.price) : t('askWa')}${s ? ` • ${t('saleWord')} -${s.pct}% → ${fmtTZS(s.sale)}` : ''} • ${esc(sizeText(p))}${p.stock != null ? ' • ' + t('stockLabel') + ': ' + p.stock : ''}</div></div>
+    <div class="or-info"><div class="or-name">${esc(p.name)}</div><div class="or-meta">${catLabel(p.category)} • ${p.price ? fmtTZS(p.price) : t('askWa')}${s ? ` • ${t('saleWord')} -${s.pct}% → ${fmtTZS(s.sale)}` : ''} • ${esc(sizeText(p))}${p.stock != null ? ' • ' + t('stockLabel') + ': ' + p.stock : ''}${ph > 1 ? ' • ' + t('photosCount').replace('{n}', ph) : ''}</div></div>
     <div class="or-btns"><button type="button" data-edit="${p.id}">${t('editProduct')}</button><button type="button" class="danger" data-del="${p.id}">${t('deleteProduct')}</button></div>
     </div>`; }).join('') || `<p class="empty">${t('emptyTitle')}</p>`;
   $$('#ownerList [data-edit]').forEach(b => b.addEventListener('click', () => openFormForEdit(b.dataset.edit)));
@@ -1241,9 +1345,37 @@ async function doDelete() {
    Step 2: name (required) + price (optional — empty means "ask on
    WhatsApp") + the optional rest. Step 3: review + save. Saving writes
    the Sheet row by id for edits, or appends a new row for adds. */
-let fmEditId = null, fmPhotoFile = null, fmKeepUrl = '', fmIsNew = true, fmSizeNote = '', fmVideoFile = null;
-const VIDEO_MAX_MB = 20, VIDEO_MAX_SEC = 120;
+let fmEditId = null, fmPhotoFiles = [], fmKeepUrls = [], fmIsNew = true, fmSizeNote = '', fmVideoFile = null;
+const VIDEO_MAX_MB = 20, VIDEO_MAX_SEC = 120, MAX_PHOTOS = 5, PHOTOS_MAX_MB = 20;
 function fileToDataURL(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('bad file')); r.readAsDataURL(f); }); }
+/* Raw photo refs of a product, cover first (image keys like
+   'gown-brown' or Drive URLs) — what the backend stores verbatim. */
+function photoRefs(p) {
+  if (!p) return [];
+  if (Array.isArray(p.photos) && p.photos.length) return [...p.photos];
+  const c = p.photoUrl || p.image || '';
+  return c ? [c] : [];
+}
+function fmPhotoCount() { return fmKeepUrls.length + fmPhotoFiles.length; }
+/* Thumbnails for step 1: kept photos first (cover first), then the new
+   files. The first thumb carries the "Jalada / Cover" badge; every
+   thumb has an ✕ to remove it before saving. */
+function renderFmThumbs() {
+  const box = $('#fmPhotoThumbs');
+  if (!box) return;
+  let html = '';
+  fmKeepUrls.forEach((u, i) => {
+    const src = photoSrc(u) || u;
+    html += `<div class="fm-thumb"><img src="${esc(src)}" alt="">${i === 0 ? `<span class="fm-cover">${esc(t('photoCover'))}</span>` : ''}<button type="button" class="fm-x" data-kept="${i}" aria-label="✕">✕</button></div>`;
+  });
+  fmPhotoFiles.forEach((o, i) => {
+    const n = fmKeepUrls.length + i;
+    html += `<div class="fm-thumb"><img src="${esc(o.preview)}" alt="">${n === 0 ? `<span class="fm-cover">${esc(t('photoCover'))}</span>` : ''}<button type="button" class="fm-x" data-file="${i}" aria-label="✕">✕</button></div>`;
+  });
+  box.innerHTML = html;
+  $$('#fmPhotoThumbs [data-kept]').forEach(b => b.addEventListener('click', () => { fmKeepUrls.splice(Number(b.dataset.kept), 1); renderFmThumbs(); }));
+  $$('#fmPhotoThumbs [data-file]').forEach(b => b.addEventListener('click', () => { const o = fmPhotoFiles.splice(Number(b.dataset.file), 1)[0]; if (o) URL.revokeObjectURL(o.preview); renderFmThumbs(); }));
+}
 /* A category is free text. The four usual ones have a Swahili name mum
    may type instead — map those back so a new dress does not land in a
    separate 'wanawake' category apart from the 'women' dresses. */
@@ -1261,8 +1393,10 @@ function fmShow(n) {
 }
 function fmResetFields() {
   $('#fmPhotoFile').value = '';
-  $('#fmPhotoPreview').classList.add('hidden');
-  $('#fmPhotoPreview').src = '';
+  fmPhotoFiles.forEach(o => URL.revokeObjectURL(o.preview));
+  fmPhotoFiles = [];
+  fmKeepUrls = [];
+  renderFmThumbs();
   fmVideoFile = null;
   $('#fmVideoFile').value = '';
   $('#fmVideoPreview').classList.add('hidden');
@@ -1272,7 +1406,7 @@ function fmResetFields() {
   $('#fmVideo').value = ''; $('#fmStock').value = '';
 }
 function openFormForAdd() {
-  fmEditId = null; fmPhotoFile = null; fmKeepUrl = ''; fmIsNew = true; fmSizeNote = '';
+  fmEditId = null; fmIsNew = true; fmSizeNote = '';
   fmResetFields();
   $('#ownerFormTitle').textContent = t('formTitleAdd');
   $('#fmPhotoNote').textContent = t('photoHint');
@@ -1286,11 +1420,10 @@ function openFormForAdd() {
 function openFormForEdit(id) {
   const p = effProducts().find(x => x.id === id);
   if (!p) return;
-  fmEditId = id; fmPhotoFile = null; fmIsNew = !!p.isNew; fmSizeNote = p.sizeNote || '';
-  fmKeepUrl = p.photoUrl || p.image || '';
+  fmEditId = id; fmIsNew = !!p.isNew; fmSizeNote = p.sizeNote || '';
   fmResetFields();
-  const prev = $('#fmPhotoPreview');
-  if (imgFor(p)) { prev.src = imgFor(p); prev.classList.remove('hidden'); }
+  fmKeepUrls = photoRefs(p);
+  renderFmThumbs();
   const vp = $('#fmVideoPreview');
   if (p.videoUrl && isPlayableVideo(p.videoUrl)) { vp.src = p.videoUrl; vp.classList.remove('hidden'); }
   $('#fmName').value = p.name || '';
@@ -1315,17 +1448,23 @@ function openFormForEdit(id) {
 function closeForm() {
   $('#ownerForm').classList.add('hidden');
   $('#ownerHome').classList.remove('hidden');
-  fmEditId = null; fmPhotoFile = null; fmKeepUrl = ''; fmVideoFile = null;
+  fmEditId = null;
+  fmPhotoFiles.forEach(o => URL.revokeObjectURL(o.preview));
+  fmPhotoFiles = []; fmKeepUrls = []; fmVideoFile = null;
   hideToast();
 }
 $('#fmOneSize').addEventListener('change', e => { $('#fmSizes').disabled = e.target.checked; });
 $('#fmPhotoFile').addEventListener('change', e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  fmPhotoFile = f;
-  const prev = $('#fmPhotoPreview');
-  prev.src = URL.createObjectURL(f);
-  prev.classList.remove('hidden');
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  const room = Math.max(0, MAX_PHOTOS - fmPhotoCount());
+  if (files.length > room) toast(t('tooManyPhotos'));
+  files.slice(0, room).forEach(f => {
+    if (!/^image\//.test(f.type || '')) return;
+    fmPhotoFiles.push({ file: f, preview: URL.createObjectURL(f) });
+  });
+  renderFmThumbs();
 });
 $('#fmVideoFile').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
@@ -1350,7 +1489,7 @@ $('#fmVideoFile').addEventListener('change', e => {
 });
 $('#fmTo2').addEventListener('click', () => {
   /* A product needs a photo, a video, or both — either one is enough. */
-  if (!fmPhotoFile && !fmKeepUrl && !fmVideoFile && !$('#fmVideo').value.trim()) { toast(t('photoRequired')); return; }
+  if (fmPhotoCount() === 0 && !fmVideoFile && !$('#fmVideo').value.trim()) { toast(t('photoRequired')); return; }
   fmShow(2);
 });
 $('#fmTo3').addEventListener('click', () => {
@@ -1358,8 +1497,8 @@ $('#fmTo3').addEventListener('click', () => {
   if (!name) { toast(t('nameRequired')); $('#fmName').focus(); return; }
   const price = Number(String($('#fmPrice').value).replace(/[^0-9]/g, '')) || null;
   const sale = Number(String($('#fmSale').value).replace(/[^0-9]/g, '')) || null;
-  $('#fmPrevImg').src = fmPhotoFile ? URL.createObjectURL(fmPhotoFile) : (fmKeepUrl ? (window.AC_IMAGES && window.AC_IMAGES[fmKeepUrl] ? window.AC_IMAGES[fmKeepUrl] : fmKeepUrl) : '');
-  $('#fmPrevImg').style.display = (fmPhotoFile || fmKeepUrl) ? '' : 'none';
+  $('#fmPrevImg').src = fmPhotoFiles.length ? fmPhotoFiles[0].preview : (fmKeepUrls.length ? (photoSrc(fmKeepUrls[0]) || fmKeepUrls[0]) : '');
+  $('#fmPrevImg').style.display = (fmPhotoFiles.length || fmKeepUrls.length) ? '' : 'none';
   const pv3 = $('#fmPrevVideo');
   const v3 = fmVideoFile ? URL.createObjectURL(fmVideoFile) : $('#fmVideo').value.trim();
   /* A picked file is a local blob URL (no .mp4 ending) but it always
@@ -1375,6 +1514,8 @@ $('#fmTo3').addEventListener('click', () => {
   revParts.push($('#fmOneSize').checked ? t('oneSize') : ($('#fmSizes').value.trim() || t('askShop')));
   const revStock = $('#fmStock').value.trim();
   if (revStock) revParts.push(t('stockLabel') + ': ' + revStock);
+  const pc = fmPhotoCount();
+  if (pc > 1) revParts.push(t('photosCount').replace('{n}', pc));
   $('#fmPrevMeta').textContent = revParts.join(' • ');
   $('#fmPrevPrice').textContent = price ? (sale ? fmtTZS(sale) + '  (' + t('wasPrice') + ' ' + fmtTZS(price) + ')' : fmtTZS(price)) : t('askWa');
   fmShow(3);
@@ -1386,8 +1527,13 @@ $('#fmSaveBtn').addEventListener('click', async () => {
   const orig = btn.textContent; btn.textContent = t('saving');
   try {
     if (!(SETTINGS.uploadUrl || '').trim()) { toast(t('needBackend')); return; }
-    let photoData = null, photoName = '';
-    if (fmPhotoFile) { const c = await compressPhoto(fmPhotoFile); photoData = c.dataUrl; photoName = c.name; }
+    /* Compress every new photo the same way as before (max 1200px,
+       ~2.2 MB each). The first new photo is also sent as photoData so
+       an older backend still saves the cover. */
+    const photoDatas = [], photoNames = [];
+    for (const o of fmPhotoFiles) { const c = await compressPhoto(o.file); photoDatas.push(c.dataUrl); photoNames.push(c.name); }
+    const totalBytes = photoDatas.reduce((n, d) => n + Math.round(d.length * 0.75), 0);
+    if (totalBytes > PHOTOS_MAX_MB * 1024 * 1024) { toast(t('photosTooBig')); return; }
     let videoData = null, videoName = '';
     if (fmVideoFile) { videoData = await fileToDataURL(fmVideoFile); videoName = fmVideoFile.name || 'video.mp4'; }
     const price = Number(String($('#fmPrice').value).replace(/[^0-9]/g, '')) || null;
@@ -1409,9 +1555,12 @@ $('#fmSaveBtn').addEventListener('click', async () => {
       desc: $('#fmDesc').value.trim(),
       descEn: '',
       sizeNote: fmSizeNote,
-      photoUrl: fmPhotoFile ? '' : fmKeepUrl,
-      photoData: photoData,
-      photoName: photoName
+      photoUrls: fmKeepUrls,
+      photoDatas: photoDatas,
+      photoNames: photoNames,
+      photoUrl: fmPhotoFiles.length ? '' : (fmKeepUrls[0] || ''),
+      photoData: photoDatas.length ? photoDatas[0] : null,
+      photoName: photoNames.length ? photoNames[0] : ''
     });
     const savedId = (res && res.id) || fmEditId;
     if (savedId && await verifySaved(savedId, price)) { toast(t('productSaved')); closeForm(); }
@@ -1427,8 +1576,8 @@ $('#ownerChangeWord').addEventListener('click', () => openLock('wordOld'));
 $('#ownerTiktokSave').addEventListener('click', async () => {
   const v = $('#ownerTiktok').value.trim();
   try {
-    await apiCall({ action: 'setSetting', key: 'tiktokUrl', value: v });
-    SETTINGS.tiktokUrl = v; updateTiktokBtn(); toast(t('tiktokSaved'));
+    await apiCall({ action: 'setSetting', settingKey: 'tiktokUrl', value: v });
+    SETTINGS.tiktokUrl = v; applyTikTok(); toast(t('tiktokSaved'));
   } catch (e) { toast(t(e.message === 'no-backend' ? 'needBackend' : 'saveFailed')); }
 });
 

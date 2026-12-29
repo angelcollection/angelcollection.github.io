@@ -112,8 +112,19 @@ footer b{color:var(--burgundy)}
 .mpesa-box img{width:210px;margin:12px auto;border:6px solid #fff;box-shadow:var(--shadow);border-radius:12px}
 .mpesa-num{font-size:26px;font-weight:800;letter-spacing:2px;color:var(--char)}
 .mpesa-name{font-weight:700;color:var(--burgundy);margin:4px 0 10px}
-.pmodal-img{border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:52vh}
+.pmodal-img{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:52vh}
 .pmodal-img img{width:100%;height:100%;object-fit:cover}
+.gal-count{position:absolute;top:10px;right:10px;background:rgba(43,43,43,.75);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+.gal-arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);color:var(--burgundy);font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+.gal-prev{left:10px}.gal-next{right:10px}
+.gal-dots{position:absolute;bottom:10px;left:0;right:0;display:flex;gap:6px;justify-content:center}
+.gal-dots button{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.6);padding:0}
+.gal-dots button.on{background:#fff;transform:scale(1.25)}
+.fm-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.fm-thumb{position:relative;width:76px;height:102px;border-radius:10px;overflow:hidden;border:1.5px solid var(--line)}
+.fm-thumb img{width:100%;height:100%;object-fit:cover}
+.fm-cover{position:absolute;left:4px;top:4px;background:var(--gold);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px}
+.fm-x{position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:rgba(43,43,43,.8);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .pmodal-video{width:100%;border-radius:14px;margin-bottom:12px;background:#000}
 .pmodal-body h2{margin-top:12px}
 .lock{text-align:center}
@@ -347,7 +358,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
 
 <div class="drawer" id="productModal" role="dialog" aria-label="Bidhaa">
   <button class="drawer-close" data-close>✕</button>
-  <div class="pmodal-img"><img id="pmImg" alt=""></div>
+  <div class="pmodal-img"><img id="pmImg" alt=""><span id="pmGalCount" class="gal-count hidden"></span><button type="button" id="pmGalPrev" class="gal-arrow gal-prev hidden" aria-label="‹">‹</button><button type="button" id="pmGalNext" class="gal-arrow gal-next hidden" aria-label="›">›</button><div id="pmGalDots" class="gal-dots hidden"></div></div>
   <div class="pmodal-body">
     <h2 id="pmName"></h2>
     <p class="card-sizes" id="pmSizes"></p>
@@ -407,13 +418,13 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <h2 class="owner-h" id="ownerFormTitle">Ongeza bidhaa</h2>
       <div class="form-steps"><span id="fmS1" class="on" data-i18n="wizStep1">1. Picha</span><span id="fmS2" data-i18n="wizStep2">2. Jina na bei</span><span id="fmS3" data-i18n="wizStep3">3. Maliza</span></div>
       <div id="fmStep1">
-        <div class="field"><label data-i18n="wizPick">Chagua picha ya bidhaa</label><input type="file" id="fmPhotoFile" accept="image/*"></div>
-        <img class="form-photo-preview hidden" id="fmPhotoPreview" alt="">
+        <div class="field"><label data-i18n="wizPick">Chagua picha za bidhaa (hadi 5)</label><input type="file" id="fmPhotoFile" accept="image/*" multiple></div>
+        <div id="fmPhotoThumbs" class="fm-thumbs"></div>
         <p class="note" id="fmPhotoNote"></p>
         <div class="field"><label data-i18n="wizPickVideo">Chagua video (hiari, hadi dakika 2)</label><input type="file" id="fmVideoFile" accept="video/mp4,video/webm,video/quicktime"></div>
         <video class="form-photo-preview hidden" id="fmVideoPreview" controls muted playsinline></video>
         <p class="note" id="fmVideoNote"></p>
-        <button class="btn btn-burg" id="fmTo2" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
+        <button type="button" class="btn btn-burg" id="fmTo2" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
         <button class="btn btn-ghost" type="button" data-wiz-cancel style="width:100%;padding:12px;margin-top:8px" data-i18n="cancel">Ghairi</button>
       </div>
       <div id="fmStep2" class="hidden">
@@ -427,7 +438,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
         <div class="field"><label data-i18n="wizDesc">Maelezo mafupi — hiari</label><textarea id="fmDesc" rows="2"></textarea></div>
         <div class="field"><label data-i18n="wizVideo">Link ya video — hiari</label><input id="fmVideo" inputmode="url" placeholder="https://…"></div>
         <div class="field"><label data-i18n="wizStock">Idadi iliyopo (hiari)</label><input id="fmStock" inputmode="numeric" placeholder=""></div>
-        <button class="btn btn-burg" id="fmTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
+        <button type="button" class="btn btn-burg" id="fmTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
         <button class="btn btn-ghost" type="button" data-wiz-cancel style="width:100%;padding:12px;margin-top:8px" data-i18n="cancel">Ghairi</button>
       </div>
       <div id="fmStep3" class="hidden">

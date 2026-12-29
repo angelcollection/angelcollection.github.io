@@ -67,6 +67,14 @@ function rowToProduct(r) {
   const photo = String(r['photo'] || '').trim();
   if (/^https?:\/\//i.test(photo)) p.photoUrl = photo;
   else if (photo) p.image = photo;
+  /* All photos, cover first: the "photo" column is the cover, the
+     "extra photo URLs" column holds the extra angles. A product with
+     one photo just has the cover. */
+  const extras = String(r['extra photo URLs'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  const photos = [];
+  if (photo) photos.push(photo);
+  extras.forEach(u => { if (!photos.includes(u)) photos.push(u); });
+  if (photos.length) p.photos = photos;
   p.isNew = truthy(r['Mpya']);
   p.name = String(r['name'] || '').trim();
   p.price = normNum(r['price (TZS)']);

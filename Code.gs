@@ -2,21 +2,27 @@
  * Deploy this as a Web App (Execute as: Me, Who has access: Anyone)
  * and put its URL in the Sheet's Settings tab, key "uploadUrl".
  * The shop (angelcollection.github.io) then posts new / edited
- * products here. Mum only picks a photo or a video (up to 2 minutes)
- * on her phone — this script saves it to Drive, writes the Sheet
- * row, and the shop shows it within minutes. No Drive links,
+ * products here. Mum only picks photos or a video (up to 2 minutes)
+ * on her phone — this script saves them to Drive, writes the Sheet
+ * row, and the shop shows them within minutes. No Drive links,
  * no copy-paste for mum. A product can have a photo and/or a video.
  * Categories are free text: whatever mum types is stored as-is.
  *
+ * PHOTOS: a product can have up to 5 photos. The FIRST photo is the
+ * cover — it goes in the existing "photo URL" column, so the shop grid
+ * and the 6 original dresses keep working exactly as before. The extra
+ * angles go in the 16th column "extra photo URLs" (comma-separated).
+ * The script only ever touches THIS spreadsheet and the "Angel
+ * Collection Photos" folder, and only the actions below.
+ *
  * The shared key below is a spam deterrent only (it is visible in the
- * shop's code) — the real gate is the shop's PIN lock. The script only
- * ever touches THIS spreadsheet and the "Angel Collection Photos"
- * folder, and only the actions below.
+ * shop's code) — the real gate is the shop's PIN lock.
  */
 var SHEET_ID = '1oBkIdGLPD3CuEDkZrniJRUTGgQqcaGDyUureDGmDewY';
 var FOLDER_NAME = 'Angel Collection Photos';
 var SHARED_KEY = 'ac-7DPqpzHvUsQZ'; // must match BACKEND_KEY in app.js
-var HEADERS = ['id', 'photo URL', 'name', 'category', 'price (TZS)', 'sizes', 'stock', 'video URL', 'sale price', 'discount %', 'Mpya', 'description', 'description (EN)', 'size note', 'one size'];
+var HEADERS = ['id', 'photo URL', 'name', 'category', 'price (TZS)', 'sizes', 'stock', 'video URL', 'sale price', 'discount %', 'Mpya', 'description', 'description (EN)', 'size note', 'one size', 'extra photo URLs'];
+var MAX_PHOTOS = 5;
 
 function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
@@ -53,6 +59,14 @@ function numOrEmpty(v) {
   return isNaN(n) ? '' : n;
 }
 
+/* Make sure the 16th header exists ("extra photo URLs") — only fills
+   the cell when it is empty, never renames an existing header (the
+   shop and the sync script read the existing labels as they are). */
+function ensureExtraPhotoHeader(sheet) {
+  var cur = sheet.getRange(1, 16).getValue();
+  if (!String(cur || '').trim()) sheet.getRange(1, 16).setValue('extra photo URLs');
+}
+
 /* dataUrl "data:image/jpeg;base64,..." or "data:video/mp4;base64,..."
    -> public Drive file -> a URL the shop can use.
    Photos return a direct thumbnail URL for <img>; videos return the
@@ -77,9 +91,32 @@ function doPost(e) {
     var sheet = getSheet('Products');
 
     if (body.action === 'save') {
+      ensureExtraPhotoHeader(sheet);
       var id = String(body.id || '').trim();
-      var photoUrl = String(body.photoUrl || '').trim();
-      if (body.photoData) photoUrl = saveFile(body.photoData, body.photoName || 'picha.jpg');
+      /* Photos, in order, cover first: kept URLs (an edit — already in
+         Drive) come first, then newly uploaded ones. The first photo is
+         the cover (photo URL column); the rest are extra angles (extra
+         photo URLs column). Old single-photo callers still work: when
+         no photoDatas/photoUrls arrays are sent, the old photoData /
+         photoUrl fields are used exactly as before. */
+      var kept = [];
+      if (Array.isArray(body.photoUrls)) {
+        body.photoUrls.forEach(function (u) {
+          var s = String(u || '').trim();
+          if (s && kept.indexOf(s) < 0) kept.push(s);
+        });
+      }
+      var uploaded = [];
+      var datas = Array.isArray(body.photoDatas) ? body.photoDatas : [];
+      var names = Array.isArray(body.photoNames) ? body.photoNames : [];
+      var room = Math.max(0, MAX_PHOTOS - kept.length);
+      for (var i = 0; i < datas.length && uploaded.length < room; i++) {
+        uploaded.push(saveFile(datas[i], names[i] || ('picha' + (i + 1) + '.jpg')));
+      }
+      var allPhotos = kept.concat(uploaded);
+      var photoUrl = allPhotos.length ? allPhotos[0] : String(body.photoUrl || '').trim();
+      if (!allPhotos.length && body.photoData) photoUrl = saveFile(body.photoData, body.photoName || 'picha.jpg');
+      var extraUrls = allPhotos.slice(1).join(',');
       var videoUrl = String(body.videoUrl || '').trim();
       if (body.videoData) videoUrl = saveFile(body.videoData, body.videoName || 'video.mp4');
       /* A product needs a photo, a video, or both — either one is enough. */
@@ -101,17 +138,18 @@ function doPost(e) {
         String(body.desc || '').trim(),
         String(body.descEn || '').trim(),
         String(body.sizeNote || '').trim(),
-        body.oneSize ? 'TRUE' : 'FALSE'
+        body.oneSize ? 'TRUE' : 'FALSE',
+        extraUrls
       ];
       if (id) {
         var r = findRowById(sheet, id);
         if (r > 0) {
           sheet.getRange(r, 1, 1, row.length).setValues([row]);
-          return jsonOut({ ok: true, id: id, photoUrl: photoUrl, videoUrl: videoUrl, updated: true });
+          return jsonOut({ ok: true, id: id, photoUrl: photoUrl, photoUrls: allPhotos.length ? allPhotos : [photoUrl], videoUrl: videoUrl, updated: true });
         }
       }
       sheet.appendRow(row);
-      return jsonOut({ ok: true, id: row[0], photoUrl: photoUrl, videoUrl: videoUrl, updated: false });
+      return jsonOut({ ok: true, id: row[0], photoUrl: photoUrl, photoUrls: allPhotos.length ? allPhotos : [photoUrl], videoUrl: videoUrl, updated: false });
     }
 
     if (body.action === 'delete') {
@@ -120,16 +158,23 @@ function doPost(e) {
       return jsonOut({ ok: true, deleted: r2 > 0 });
     }
 
+    /* NOTE: the setting name travels in "settingKey", NOT in "key" —
+       "key" is the shared auth key (see the check above). Using the
+       same field for both meant the shop's TikTok save always failed
+       auth, and a direct call would have filed the key itself as a
+       setting. The shop sends settingKey: 'tiktokUrl'. */
     if (body.action === 'setSetting') {
+      var sk = String(body.settingKey || '').trim();
+      if (!sk) return jsonOut({ ok: false, error: 'no setting' });
       var s = getSheet('Settings');
       var keys = s.getRange(1, 1, s.getLastRow(), 1).getValues();
       for (var i = 1; i < keys.length; i++) {
-        if (String(keys[i][0]).trim() === String(body.key).trim()) {
+        if (String(keys[i][0]).trim() === sk) {
           s.getRange(i + 1, 2).setValue(body.value);
           return jsonOut({ ok: true });
         }
       }
-      s.appendRow([body.key, body.value]);
+      s.appendRow([sk, body.value]);
       return jsonOut({ ok: true });
     }
 
