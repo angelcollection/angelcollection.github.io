@@ -135,6 +135,28 @@ footer b{color:var(--burgundy)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .install-steps{text-align:left;line-height:1.8;font-size:14.5px}
 .install-steps b{color:var(--burgundy)}
+.bottom-nav .nav-account{background:var(--ivory);border:1.5px solid var(--line);color:var(--char)}
+.pay-steps{list-style:none;text-align:left;margin:12px 0}
+.pay-steps li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line)}
+.pay-steps li:last-child{border-bottom:0}
+.pay-steps .n{flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.pay-steps b{display:block;font-size:14.5px;color:var(--burgundy)}
+.pay-steps span{font-size:13px;color:var(--muted);line-height:1.5}
+.pay-total{background:#F4FBEF;border:1.5px solid #BFE3B4;border-radius:14px;padding:12px 14px;margin:12px 0;text-align:left}
+.pay-total-row{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+.pay-total-row.grand{font-weight:800;font-size:16px;color:var(--burgundy);border-top:1px solid #BFE3B4;padding-top:8px;margin-top:6px}
+.pay-total-note{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+.total-row.grand{font-size:17px;color:var(--burgundy);border-top:2px solid var(--gold);padding-top:12px}
+.gps-btn{margin-top:8px;width:100%;padding:10px}
+.del-status{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;min-height:18px}
+.del-status b{color:var(--green)}
+.acct-orders .ord{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;line-height:1.6}
+.acct-orders .ord b{color:var(--burgundy)}
+.wiz-steps{display:flex;gap:6px;margin-bottom:14px}
+.wiz-steps span{flex:1;text-align:center;font-size:12px;font-weight:700;padding:7px 4px;border-radius:999px;background:var(--ivory);border:1.5px solid var(--line);color:var(--muted)}
+.wiz-steps span.on{background:var(--burgundy);border-color:var(--burgundy);color:#fff}
+.wiz-photo-preview{width:100%;max-height:300px;object-fit:cover;border-radius:14px;margin-top:10px}
+.wiz-help{font-size:13px;color:var(--muted);line-height:1.7;background:#FFF7E0;border:1px solid #F0DFAE;border-radius:12px;padding:10px 12px;margin:10px 0}
 /* premium touches */
 .eyebrow{font-size:11px;letter-spacing:4px;font-weight:700;color:var(--gold2);text-transform:uppercase}
 .gold-rule{width:56px;height:3px;background:var(--gold);margin:14px auto;border-radius:2px}
@@ -200,6 +222,7 @@ footer b{color:var(--burgundy)}
 <nav class="bottom-nav">
   <button class="nav-shop" id="navShop" data-i18n="shop">🛍️ Duka</button>
   <button class="nav-cart" id="navCart">🧺 <span data-i18n="myCart">Kikapu changu</span> (<span id="navCartCount">0</span>)</button>
+  <button class="nav-account" id="navAccount">👤 <span id="navAccountLabel">Ingia</span></button>
 </nav>
 
 <div class="overlay" id="overlay"></div>
@@ -211,16 +234,30 @@ footer b{color:var(--burgundy)}
   <div id="cartItems"></div>
   <div id="cartEmpty" class="empty"><b data-i18n="cartEmptyTitle">Kikapu chako kiko wazi</b><span data-i18n="cartEmptySub">Chagua gauni unalopenda na uweke kikapuni.</span></div>
   <div id="cartFooter" class="hidden">
-    <div class="total-row"><span data-i18n="total">Jumla</span><span id="cartTotal">—</span></div>
+    <div class="total-row"><span data-i18n="tDress">Bidhaa</span><span id="cartTotal">—</span></div>
+    <div class="total-row"><span data-i18n="tDelivery">Delivery</span><span id="cartDelivery">—</span></div>
+    <div class="total-row grand"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="cartGrandTotal">—</span></div>
     <div class="note" id="priceNote"></div>
     <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="yourDetails">Taarifa zako</h3>
     <div class="field"><label data-i18n="fName">Jina lako</label><input id="coName" autocomplete="name"></div>
     <div class="field"><label data-i18n="fPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…"></div>
+    <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div>
     <div class="field"><label data-i18n="fArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
     <div id="mpesaStep" class="mpesa-box">
       <h3 data-i18n="payMpesa">Lipa kwa M-Pesa</h3>
-      <p style="font-weight:700;color:#B3261E;font-size:14.5px;line-height:1.55" data-i18n="waitTotal">⚠️ SUBIRI KWANZA — Angel Collection itajibu WhatsApp na jumla ya mwisho (bei ya gauni + delivery). Delivery si bure. Lipa jumla hiyo tu, si bei ya gauni peke yake.</p>
+      <p style="font-size:13.5px;color:var(--muted)" data-i18n="payIntro">Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.</p>
+      <ol class="pay-steps">
+        <li><span class="n">1</span><div><b data-i18n="payStep1t">Tuma oda kwa WhatsApp</b><span data-i18n="payStep1s">Bonyeza kitufe cha kijani chini.</span></div></li>
+        <li><span class="n">2</span><div><b data-i18n="payStep2t">Tunajibu na jumla</b><span data-i18n="payStep2s">Bei ya gauni + delivery. Delivery inategemea mahali ulipo.</span></div></li>
+        <li><span class="n">3</span><div><b data-i18n="payStep3t">Lipa kwa M-Pesa</b><span data-i18n="payStep3s">Lipa jumla hiyo kwa namba au QR hapa chini.</span></div></li>
+        <li><span class="n">4</span><div><b data-i18n="payStep4t">Tuma uthibitisho WhatsApp</b><span data-i18n="payStep4s">Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.</span></div></li>
+      </ol>
+      <div class="pay-total" id="payTotalBox">
+        <div class="pay-total-row"><span data-i18n="tDress">Bidhaa</span><span id="payDressTotal">—</span></div>
+        <div class="pay-total-row"><span data-i18n="tDelivery">Delivery</span><span id="payDeliveryTotal">—</span></div>
+        <div class="pay-total-row grand"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="payGrandTotal">—</span></div>
+        <p class="pay-total-note" id="payTotalNote"></p>
+      </div>
       <p style="font-size:13.5px;color:var(--muted)" data-i18n="mpesaScan">Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.</p>
       <img id="mpesaQrImg" alt="M-Pesa QR">
       <div class="mpesa-num">50612917</div>
@@ -269,6 +306,8 @@ footer b{color:var(--burgundy)}
     <button id="tabSettings" data-i18n="tabSettings">Mipangilio</button>
   </div>
   <div id="ownerProducts">
+    <button class="btn btn-burg" id="addProductBtn" style="width:100%;padding:12px;margin-bottom:8px">＋ <span data-i18n="addProduct">Ongeza bidhaa</span></button>
+    <p class="note" data-i18n="addProductNote">Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.</p>
     <button class="btn btn-burg" id="openSheetBtn" style="width:100%;padding:12px;margin-bottom:12px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
     <div id="ownerList"></div>
     <div class="note" data-i18n="sheetNote">Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.</div>
@@ -284,15 +323,54 @@ footer b{color:var(--burgundy)}
   </div>
 </div>
 
+<div class="drawer" id="wizDrawer" role="dialog" aria-label="Ongeza bidhaa">
+  <button class="drawer-close" data-close>✕</button>
+  <h2 data-i18n="wizTitle">Ongeza bidhaa</h2>
+  <p class="sub" data-i18n="wizSub">Picha, jina na bei tu — mengine ni hiari.</p>
+  <div class="wiz-steps"><span id="wzS1" class="on">1. Picha</span><span id="wzS2">2. Jina na bei</span><span id="wzS3">3. Maliza</span></div>
+  <div id="wzStep1">
+    <div class="field"><label data-i18n="wizPick">Chagua picha ya bidhaa</label><input type="file" id="wzPhotoFile" accept="image/*"></div>
+    <img class="wiz-photo-preview hidden" id="wzPhotoPreview" alt="">
+    <div class="wiz-help" data-i18n="wizDriveHelp">Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)</div>
+    <div class="field"><label data-i18n="wizLink">Link ya picha (kutoka Google Drive)</label><input id="wzPhotoLink" inputmode="url" placeholder="https://drive.google.com/file/d/…"></div>
+    <button class="btn btn-burg" id="wzTo2" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
+  </div>
+  <div id="wzStep2" class="hidden">
+    <div class="field"><label data-i18n="wizName">Jina la bidhaa *</label><input id="wzName" placeholder="Mf. Gauni jeupe la harusi"></div>
+    <div class="field"><label data-i18n="wizPrice">Bei (TZS) *</label><input id="wzPrice" inputmode="numeric" placeholder="Mf. 250000"></div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px" data-i18n="wizOptional">Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.</p>
+    <div class="field"><label data-i18n="wizCat">Aina</label><select id="wzCat"><option value="women">Wanawake</option><option value="men">Wanaume</option><option value="children">Watoto</option><option value="shoes">Viatu</option></select></div>
+    <div class="field"><label data-i18n="wizSizes">Size (mf. 44,46,48)</label><input id="wzSizes" placeholder="44,46,48"></div>
+    <div class="field"><label data-i18n="wizSale">Bei ya punguzo (TZS) — hiari</label><input id="wzSale" inputmode="numeric" placeholder=""></div>
+    <div class="field"><label data-i18n="wizDesc">Maelezo mafupi — hiari</label><textarea id="wzDesc" rows="2"></textarea></div>
+    <div class="field"><label data-i18n="wizVideo">Link ya video — hiari</label><input id="wzVideo" inputmode="url" placeholder="https://…"></div>
+    <button class="btn btn-burg" id="wzTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
+  </div>
+  <div id="wzStep3" class="hidden">
+    <div class="cart-item" style="margin-bottom:12px"><img id="wzPrevImg" alt=""><div class="ci-info"><div class="ci-name" id="wzPrevName"></div><div class="ci-size" id="wzPrevMeta"></div><div style="font-weight:800;margin-top:4px" id="wzPrevPrice"></div></div></div>
+    <div class="wiz-help" data-i18n="wizPasteHelp">1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.</div>
+    <button class="btn btn-burg" id="wzCopyBtn" style="width:100%;padding:13px;margin-bottom:8px">📋 <span data-i18n="wizCopy">Nakili mstari</span></button>
+    <button class="btn btn-ghost" id="wzSheetBtn" style="width:100%;padding:12px">📄 <span data-i18n="openSheet">Fungua Google Sheet</span></button>
+  </div>
+</div>
+
 <div class="drawer" id="accountDrawer" role="dialog" aria-label="Akaunti">
   <button class="drawer-close" data-close>✕</button>
   <h2 data-i18n="accountTitle">Akaunti yangu</h2>
   <p class="sub" data-i18n="accountSub">Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.</p>
-  <div class="field"><label data-i18n="fName">Jina lako</label><input id="acName" autocomplete="name"></div>
-  <div class="field"><label data-i18n="fPhone">Namba ya simu</label><input id="acPhone" inputmode="tel" autocomplete="tel"></div>
-  <div class="field"><label>PIN (tarakimu 4)</label><input id="acPin" inputmode="numeric" maxlength="4"></div>
-  <button class="btn btn-burg" id="acSaveBtn" style="width:100%;padding:13px" data-i18n="saveAccount">Hifadhi akaunti</button>
-  <button class="btn btn-ghost" id="acLogoutBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="logout">Toka kwenye akaunti</button>
+  <div id="acctLoggedOut">
+    <div class="field"><label data-i18n="fName">Jina lako</label><input id="acName" autocomplete="name"></div>
+    <div class="field"><label data-i18n="fPhone">Namba ya simu</label><input id="acPhone" inputmode="tel" autocomplete="tel"></div>
+    <div class="field"><label>PIN (tarakimu 4)</label><input id="acPin" inputmode="numeric" maxlength="4"></div>
+    <button class="btn btn-burg" id="acSaveBtn" style="width:100%;padding:13px" data-i18n="loginSignup">Ingia / Jiandikishe</button>
+    <p class="note" data-i18n="acctNote">Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.</p>
+  </div>
+  <div id="acctLoggedIn" class="hidden">
+    <p style="font-weight:700;color:var(--burgundy);font-size:16px" id="acctHello"></p>
+    <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="myOrders">Oda zangu</h3>
+    <div id="acctOrders" class="acct-orders"></div>
+    <button class="btn btn-ghost" id="acLogoutBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="logout">Toka kwenye akaunti</button>
+  </div>
 </div>
 
 <div class="drawer" id="installDrawer" role="dialog" aria-label="Weka app">
