@@ -40,9 +40,10 @@ const LS = { lang: 'ac_lang', cart: 'ac_cart_', account: 'ac_account', pin: 'ac_
 const SHOP_LAT = -6.7679642, SHOP_LON = 39.2475089;
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tz&q=';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
-/* Delivery rates: researched Bolt fares, Dar es Salaam, 2026 — base fare +
-   per-km, minimum (calculator.co.tz, calibrated to Bolt's own published
-   route estimates 27 Oct 2026; minimum from the LATRA 2026 fare band).
+/* Delivery rates: researched ride-hailing fares, Dar es Salaam, 2026 —
+   base fare + per-km, minimum (calculator.co.tz fare calculator,
+   calibrated to published route estimates 27 Oct 2026; minimum from the
+   LATRA 2026 fare band).
    These are only the fallback: the Sheet's Delivery tab wins, and Collin
    edits it there when fares change. */
 const DEFAULT_DELIVERY = { baseFare: 505, perKm: 808, minimum: 4000,
@@ -342,8 +343,11 @@ $('#waOrderBtn').addEventListener('click', () => {
     return `${n + 1}. ${p.name} — Size ${i.size != null ? i.size : '—'} × ${i.qty} — ${priceStr}`;
   }).filter(Boolean);
   const priced = cart.reduce((s, i) => { const p = PRODUCTS.find(x => x.id === i.id); const u = p ? effPrice(p) : null; return s + (u ? u * i.qty : 0); }, 0);
+  const hasAsk = cart.some(i => { const p = PRODUCTS.find(x => x.id === i.id); return p && !p.price; });
   const d = delState.status === 'found' ? delState : null;
-  const total = (priced > 0 && d) ? priced + d.fee : null;
+  /* No firm TOTAL when any item is unpriced — stating one would leave
+     that item's price out. Mum quotes the full total on WhatsApp. */
+  const total = (priced > 0 && d && !hasAsk) ? priced + d.fee : null;
   const dressLine = priced > 0 ? 'Bei ya bidhaa: ' + fmtTZS(priced) : 'Bei ya bidhaa: uliza WhatsApp';
   const delLine = d ? 'Delivery (' + d.km.toFixed(1) + ' km): ' + fmtTZS(d.fee) : 'Delivery: tutakujibu WhatsApp';
   const totalLine = total ? 'JUMLA: ' + fmtTZS(total) : null;
@@ -446,15 +450,19 @@ function lookupDeliveryGPS() {
 function renderDelivery() {
   const st = $('#delStatus');
   const dress = cartPriced > 0 ? fmtTZS(cartPriced) : t('askWa');
-  let delText = '—', grand = cartPriced > 0 ? fmtTZS(cartPriced) : t('askWa'), note = '', statusHtml = '';
+  /* The total to pay is only a firm number when every item has a price AND
+     the delivery price is known. Otherwise the shop must not state a total
+     it cannot stand behind — the total comes on WhatsApp. */
+  const firmTotal = cartPriced > 0 && !cartHasAsk && delState.status === 'found';
+  let delText = '—', grand = '—', note = '', statusHtml = '';
   if (delState.status === 'finding') { delText = '…'; grand = '…'; statusHtml = esc(t('delFinding')); }
   else if (delState.status === 'found') {
     delText = fmtTZS(delState.fee);
-    grand = cartPriced > 0 ? fmtTZS(cartPriced + delState.fee) : t('askWa');
+    grand = firmTotal ? fmtTZS(cartPriced + delState.fee) : t('askWa');
     statusHtml = (lang === 'sw' ? 'Umbali kutoka dukani: <b>' + delState.km.toFixed(1) + ' km</b> — delivery ' + fmtTZS(delState.fee) : 'Distance from the shop: <b>' + delState.km.toFixed(1) + ' km</b> — delivery ' + fmtTZS(delState.fee));
-    if (cartPriced <= 0) note = t('totalNoteAsk');
+    if (!firmTotal) note = t('totalNoteAsk');
   }
-  else if (delState.status === 'unknown') { delText = t('delAsk'); statusHtml = esc(t('delUnknown')); note = t('totalNoteAsk'); }
+  else if (delState.status === 'unknown') { delText = t('delAsk'); grand = t('askWa'); statusHtml = esc(t('delUnknown')); note = t('totalNoteAsk'); }
   if (st) st.innerHTML = statusHtml;
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   set('#cartTotal', dress);
@@ -611,10 +619,11 @@ function openLock(mode) {
 }
 /* 5 taps on the shop name — forgiving on purpose: any 5 taps within 8
    seconds, at any human speed (even a full second apart). pointerdown
-   counts the tap; a click only counts when no pointerdown came just
-   before it (keyboard / synthetic clicks), so one real tap is never
-   counted twice. No visible hint — the door stays hidden. */
-let tapTimes = [], lastBrandPointer = 0;
+   counts the tap; a click only counts when it did NOT just follow a
+   pointer tap (keyboard / synthetic clicks), so one real tap — even a
+   slow press held down — is never counted twice. No visible hint — the
+   door stays hidden. */
+let tapTimes = [], lastBrandPointer = 0, lastBrandPointerUp = 0;
 function brandTap() {
   const now = Date.now();
   tapTimes = tapTimes.filter(x => now - x <= 8000);
@@ -622,7 +631,11 @@ function brandTap() {
   if (tapTimes.length >= 5) { tapTimes = []; openLock(pinHashStored() ? 'verify' : 'setup'); }
 }
 $('#brandName').addEventListener('pointerdown', () => { lastBrandPointer = Date.now(); brandTap(); });
-$('#brandName').addEventListener('click', () => { if (Date.now() - lastBrandPointer > 400) brandTap(); });
+$('#brandName').addEventListener('pointerup', () => { lastBrandPointerUp = Date.now(); });
+$('#brandName').addEventListener('click', () => {
+  const now = Date.now();
+  if (now - lastBrandPointer > 700 && now - lastBrandPointerUp > 500) brandTap();
+});
 /* WebAuthn fingerprint / face (device-local; PIN is always the fallback) */
 function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function unb64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; }
