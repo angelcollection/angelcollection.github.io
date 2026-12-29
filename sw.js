@@ -4,7 +4,7 @@
    build on its next visit, not a cached old one. A cache-first shell is
    how an old build kept being served for hours after a fix was pushed.
    Only photos, icons and fonts stay cache-first. */
-const CACHE = 'angel-collection-v11';
+const CACHE = 'angel-collection-v12';
 const SHELL = ['index.html', 'app.js', 'images.js', 'products.json', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

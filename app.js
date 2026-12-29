@@ -1047,10 +1047,31 @@ function buildPad() {
       else if (pinEntry.length < 6) { pinEntry += k; }
       setDots();
       if (pinEntry.length === 6) { const v = pinEntry; pinEntry = ''; setDots(); setTimeout(() => handlePin(v), 120); }
+      /* Keep the box in step with the keypad: it shows the same digits
+         (as dots), so typing and tapping never disagree. Only when the
+         box is empty or all digits — a word being typed for a reset
+         must never be wiped by a keypad tap. */
+      if (isPinMode()) { const box = $('#secretBox'); if (box && /^[0-9]*$/.test(box.value)) box.value = pinEntry; }
     });
     pad.appendChild(b);
   });
 }
+/* The PIN can be typed in the box as well as tapped on the keypad.
+   The box is also the start-code / secret-word entry, so typed digits
+   only count as a PIN while the lock is in a PIN mode and the box holds
+   nothing but digits — a word or a code always has letters in it. */
+const PIN_MODES = ['setup', 'setupConfirm', 'verify', 'change', 'changeNew', 'changeConfirm'];
+function isPinMode() { return PIN_MODES.includes(lockMode); }
+$('#secretBox').addEventListener('input', e => {
+  if (!isPinMode()) return;
+  const v = e.target.value;
+  if (/[^0-9]/.test(v)) return; /* letters: a word/code, not a PIN */
+  if (lockRemaining() > 0) { $('#lockErr').textContent = t('locked') + lockRemaining() + ' min'; return; }
+  pinEntry = v.slice(0, 6);
+  if (v.length > 6) e.target.value = pinEntry;
+  setDots();
+  if (pinEntry.length === 6) { const p = pinEntry; pinEntry = ''; e.target.value = ''; setDots(); setTimeout(() => handlePin(p), 120); }
+});
 async function handlePin(v) {
   const err = $('#lockErr'); err.textContent = '';
   if (lockMode === 'setup') { tempPin = v; lockMode = 'setupConfirm'; lockSub(t('confirmPin')); return; }
@@ -1079,6 +1100,11 @@ async function handleSecretBox(val) {
   const word = (val || '').trim().toUpperCase();
   if (!word) return;
   box.value = '';
+  /* Six digits typed in the box while the lock is in a PIN mode are a
+     PIN, not a word — the keypad is not the only way in. (The input
+     listener above usually submits at the 6th digit already; this
+     covers Enter reaching here with 6 digits.) */
+  if (isPinMode() && /^[0-9]{6}$/.test(word)) { handlePin(word); return; }
   if (lockRemaining() > 0) { $('#lockErr').textContent = t('locked') + lockRemaining() + ' min'; return; }
   if (lockMode === 'startCode') {
     const norm = word.replace(/[^A-Z0-9]/g, '');
