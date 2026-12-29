@@ -3,25 +3,35 @@
    AFTER Angel Collection replies with the total (dress + delivery).
    Delivery is not free. Products are read LIVE from the Google Sheet
    (gviz); products.json is only the fallback if the Sheet cannot be read.
-   DELIVERY (live, never guessed): the customer types an address (or uses
-   GPS); the shop geocodes it live with Nominatim, then measures the real
+   DELIVERY (live, never guessed, Dar es Salaam ONLY): the customer types
+   an address (or uses GPS); the shop geocodes it live with Nominatim,
+   checks the match really is a specific street/area inside Dar es
+   Salaam (a town name that only matches a street named after it, like
+   "Arusha" -> Arusha Street, is rejected), then measures the real
    driving route from the shop (Rose Garden Road, Mikocheni) with OSRM.
    Price = base fare + real km x per-km rate, minimum — rates live in the
-   Sheet's Delivery tab (Collin's; the owner area never shows them). If the
-   live lookup fails, delivery is "ask on WhatsApp" — never invented.
+   Sheet's Delivery tab (Collin's; the owner area never shows them). The
+   matched place and distance are always shown, and the same typed
+   address always resolves to the same coordinates (cached on the phone),
+   so the price never changes between visits. Outside Dar es Salaam, or
+   if the lookup fails, delivery is "ask on WhatsApp" — never invented.
    No ride-hailing brand is named anywhere in the shop.
-   CUSTOMER ACCOUNTS are device-local (no server): an account, its cart and
-   its orders live on that phone only, keyed by phone number, so one
-   customer never sees another's cart or orders.
-   OWNER AREA: tap the shop name 5x (any human speed, within 8 seconds) ->
-   6-digit PIN (hashed, device-local), fingerprint via WebAuthn where
+   CART: one cart per phone (logging in or out never touches it). The
+   header badge always equals the cart contents. The cart is only
+   emptied when the customer taps "Futa kikapu" themselves.
+   CUSTOMER ACCOUNTS are device-local (no server): an account and its
+   orders live on that phone only. Orders sent on WhatsApp are recorded
+   in "Oda zangu". No phone verification exists or is claimed.
+   OWNER AREA: tap the shop name 5x (any human speed, within 30 seconds)
+   -> 6-digit PIN (hashed, device-local), fingerprint via WebAuthn where
    supported, 5 wrong tries = 15-min lockout. The secret-word reset box is
    unlabeled on purpose; only its SHA-256 hash is stored here — the word
    itself is never written in this file.
    ADD PRODUCT wizard: photo + name + price only (rest optional, with
    defaults). The shop cannot write to the Sheet itself, so the wizard
    builds the exact Sheet row and copies it — mum pastes it into the next
-   empty row of the Products tab. */
+   empty row of the Products tab. Nothing here touches delivery
+   or rates — those are Collin's, in the Delivery tab. */
 'use strict';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -38,7 +48,7 @@ const LS = { lang: 'ac_lang', cart: 'ac_cart_', account: 'ac_account', pin: 'ac_
    itself is not mapped by name, so the road point is the start of every
    delivery route. */
 const SHOP_LAT = -6.7679642, SHOP_LON = 39.2475089;
-const NOMINATIM = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tz&q=';
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=3&countrycodes=tz&q=';
 const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
 /* Delivery rates: researched ride-hailing fares, Dar es Salaam, 2026 —
    base fare + per-km, minimum (calculator.co.tz fare calculator,
@@ -51,12 +61,12 @@ const DEFAULT_DELIVERY = { baseFare: 505, perKm: 808, minimum: 4000,
 let DELIVERY = JSON.parse(JSON.stringify(DEFAULT_DELIVERY));
 
 const STRINGS = {
-sw: { install: 'Weka app', cart: 'Kikapu', heroTitle: 'Vaa kama malkia', heroSub: 'Nguo za kike, kiume na watoto — na viatu. Kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa.', shopNow: 'Anza kununua ↓', tiktokLive: 'Tazama LIVE TikTok', searchPh: 'Tafuta gauni, nguo au viatu…', emptyTitle: 'Bado hakuna bidhaa hapa', emptySub: 'Bidhaa mpya zinakuja — rudi tena hivi karibuni.', aboutTitle: 'Kuhusu duka', aboutText: 'Angel Collection ni duka la nguo za kike, kiume na watoto, na viatu — kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Tanzania nzima na nchi jirani.', callUs: 'Tupigie:', footerNote: 'Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Tanzania nzima', shop: '🛍️ Duka', myCart: 'Kikapu changu', cartSub: 'Bidhaa zako zimehifadhiwa hapa. Andika eneo lako — delivery inaonekana hapa yenyewe. Oda inatumwa kwa WhatsApp, halafu unalipa kwa M-Pesa.', cartEmptyTitle: 'Kikapu chako kiko wazi', cartEmptySub: 'Chagua gauni unalopenda na uweke kikapuni.', total: 'Jumla', yourDetails: 'Taarifa zako', fName: 'Jina lako', fPhone: 'Namba ya simu (WhatsApp)', fTown: 'Mji / eneo lako', fTownPh: 'Mf. Dar es Salaam, Arusha, Mwanza…', fArea: 'Anwani kamili ya delivery', fAreaPh: 'Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…', sendWa: 'Tuma oda kwa WhatsApp', payMpesa: 'Lipa kwa M-Pesa', mpesaScan: 'Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.', mpesaNote: 'Lipa kutoka mitandao yote na benki — si Vodacom tu.', iPaid: 'Nimelipa — Thibitisha WhatsApp', backShop: 'Rudi dukani', addCart: 'Weka kikapuni', ownerTitle: 'Eneo la mwenye duka', ownerSub: 'Hapa unaona bidhaa zote. Kuongeza bidhaa mpya: bonyeza "Ongeza bidhaa" — picha, jina na bei tu.', tabProducts: 'Bidhaa', tabSettings: 'Mipangilio',  openSheet: 'Fungua Google Sheet', sheetNote: 'Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.', tiktokNote: 'Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.', watchVideo: 'Tazama video', save: 'Hifadhi', securityTitle: 'Usalama', changePin: 'Badilisha PIN', regFinger: 'Washa alama ya kidole / uso', changeWord: 'Badilisha neno la siri',  accountTitle: 'Akaunti yangu', accountSub: 'Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.', saveAccount: 'Hifadhi akaunti', logout: 'Toka kwenye akaunti', installTitle: 'Weka app kwenye simu yako', useFinger: 'Tumia alama ya kidole / uso',
+sw: { install: 'Weka app', cart: 'Kikapu', heroTitle: 'Vaa kama malkia', heroSub: 'Gauni za kike kutoka Uturuki, Dar es Salaam. Nguo za kiume, watoto na viatu zinakuja hivi karibuni. Nunua mtandaoni, lipa kwa M-Pesa.', shopNow: 'Anza kununua ↓', tiktokLive: 'Tazama LIVE TikTok', searchPh: 'Tafuta gauni, nguo au viatu…', emptyTitle: 'Bado hakuna bidhaa hapa', emptySub: 'Bidhaa mpya zinakuja — rudi tena hivi karibuni.', aboutTitle: 'Kuhusu duka', aboutText: 'Angel Collection ni duka la gauni za kike kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Nguo za kiume, watoto na viatu zinakuja hivi karibuni. Tunatuma delivery Tanzania nzima na nchi jirani.', callUs: 'Tupigie:', footerNote: 'Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Tanzania nzima', shop: '🛍️ Duka', myCart: 'Kikapu changu', cartSub: 'Bidhaa zako zimehifadhiwa hapa. Andika eneo lako — delivery inaonekana hapa yenyewe. Oda inatumwa kwa WhatsApp, halafu unalipa kwa M-Pesa.', cartEmptyTitle: 'Kikapu chako kiko wazi', cartEmptySub: 'Chagua gauni unalopenda na uweke kikapuni.', total: 'Jumla', yourDetails: 'Taarifa zako', fName: 'Jina lako', fPhone: 'Namba ya simu (WhatsApp)', fTown: 'Mji / eneo lako', fTownPh: 'Mf. Masaki, Mikocheni, Kariakoo…', fArea: 'Anwani kamili ya delivery', fAreaPh: 'Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…', sendWa: 'Tuma oda kwa WhatsApp', payMpesa: 'Lipa kwa M-Pesa', mpesaScan: 'Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.', mpesaNote: 'Lipa kutoka mitandao yote na benki — si Vodacom tu.', iPaid: 'Nimelipa — Thibitisha WhatsApp', backShop: 'Rudi dukani', addCart: 'Weka kikapuni', ownerTitle: 'Eneo la mwenye duka', ownerSub: 'Hapa unaona bidhaa zote. Kuongeza bidhaa mpya: bonyeza "Ongeza bidhaa" — picha, jina na bei tu.', tabProducts: 'Bidhaa', tabSettings: 'Mipangilio',  openSheet: 'Fungua Google Sheet', sheetNote: 'Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.', tiktokNote: 'Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.', watchVideo: 'Tazama video', save: 'Hifadhi', securityTitle: 'Usalama', changePin: 'Badilisha PIN', regFinger: 'Washa alama ya kidole / uso', changeWord: 'Badilisha neno la siri',  accountTitle: 'Akaunti yangu', accountSub: 'Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.', saveAccount: 'Hifadhi akaunti', logout: 'Toka kwenye akaunti', installTitle: 'Weka app kwenye simu yako', useFinger: 'Tumia alama ya kidole / uso',
   all: 'Vyote', women: 'Wanawake', men: 'Wanaume', children: 'Watoto', shoes: 'Viatu', allSizes: 'Size zote', askWa: 'Bei: uliza WhatsApp', askShop: 'Size: uliza dukani', sizesLabel: 'Size', added: 'Imewekwa kikapuni ✓', chooseSize: 'Chagua size kwanza', needName: 'Andika jina lako', needPhone: 'Andika namba ya simu', needTown: 'Andika mji / eneo lako', needAddress: 'Andika anwani kamili ya delivery', needSize: 'Chagua size ya bidhaa', orderSent: 'Oda imetumwa WhatsApp ✓ — sasa subiri jumla kutoka Angel Collection.', paidOk: 'Asante! Angel Collection itathibitisha malipo yako WhatsApp.', copied: 'Imenakiliwa ✓',  pinSet: 'PIN yako imewekwa ✓', pinWrong: 'PIN si sahihi — jaribu tena', locked: 'Imefungwa kwa dakika ', pinChanged: 'PIN imebadilishwa ✓', wordChanged: 'Neno la siri limebadilishwa ✓', fingerOk: 'Alama ya kidole imewashwa ✓', fingerFail: 'Alama ya kidole haikufanya kazi — tumia PIN', enterPin: 'Weka PIN yako ya tarakimu 6', setPin: 'Weka PIN yako mpya (tarakimu 6)', confirmPin: 'Rudia PIN yako mpya', pinMismatch: 'PIN hazilingani — anza tena', enterCurrentPin: 'Weka PIN yako ya sasa', enterOldWord: 'Andika neno la siri la zamani', enterNewWord: 'Andika neno jipya la siri', confirmNewWord: 'Rudia neno jipya la siri', wordMismatch: 'Maneno hayalingani — anza tena', noStock: 'Hakuna stock', priceNoteAsk: 'Baadhi ya bidhaa bei yake utauliza WhatsApp — Angel Collection itajibu na jumla ya mwisho (gauni + delivery).', accountSaved: 'Akaunti imehifadhiwa ✓', loggedOut: 'Umetoka kwenye akaunti', productSaved: 'Bidhaa imehifadhiwa ✓', productDeleted: 'Bidhaa imefutwa',  ourProducts: 'Bidhaa zetu', trust1: '✓ Malipo ya M-Pesa', trust2: '✓ Delivery Tanzania nzima', trust3: '✓ Nguo kutoka Uturuki', saleFilter: '🔖 Punguzo',
-  accountNav: 'Ingia', loginSignup: 'Ingia / Jiandikishe', acctNote: 'Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.', myOrders: 'Oda zangu', noOrders: 'Hakuna oda bado.', hello: 'Karibu, ', needAcct: 'Jaza jina, simu na PIN ya tarakimu 4', payIntro: 'Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.', payStep1t: 'Tuma oda kwa WhatsApp', payStep1s: 'Bonyeza kitufe cha kijani chini.', payStep2t: 'Tunajibu na jumla', payStep2s: 'Bei ya gauni + delivery. Delivery inategemea mahali ulipo.', payStep3t: 'Lipa kwa M-Pesa', payStep3s: 'Lipa jumla hiyo kwa namba au QR hapa chini.', payStep4t: 'Tuma uthibitisho WhatsApp', payStep4s: 'Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.', tDress: 'Bidhaa', tDelivery: 'Delivery', tGrand: 'Jumla ya kulipa', delAsk: 'Uliza WhatsApp', delFinding: 'Inatafuta umbali wa delivery…', delUnknown: 'Hatukupata eneo hilo — delivery itajulikana WhatsApp.', delGpsFail: 'Hatukupata eneo lako — andika eneo kwa mkono.', useLocation: 'Tumia eneo langu', totalNoteAsk: 'Jumla ya mwisho itathibitishwa WhatsApp.', addProduct: 'Ongeza bidhaa', addProductNote: 'Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.', wizTitle: 'Ongeza bidhaa', wizSub: 'Picha, jina na bei tu — mengine ni hiari.', wizPick: 'Chagua picha ya bidhaa', wizDriveHelp: 'Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)', wizLink: 'Link ya picha (kutoka Google Drive)', wizName: 'Jina la bidhaa *', wizPrice: 'Bei (TZS) *', wizOptional: 'Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.', wizCat: 'Aina', wizSizes: 'Size (mf. 44,46,48)', wizSale: 'Bei ya punguzo (TZS) — hiari', wizDesc: 'Maelezo mafupi — hiari', wizVideo: 'Link ya video — hiari', wizPasteHelp: '1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.', wizCopy: 'Nakili mstari', next: 'Endelea →', wizBadLink: 'Link hii si ya picha — tumia link kutoka Google Drive', wizNeedPhoto: 'Weka link ya picha kwanza', wizNeedNamePrice: 'Andika jina la bidhaa na bei', wizCopied: 'Imenakiliwa ✓ — sasa bandika kwenye Sheet', orderStatusSent: 'Imetumwa WhatsApp ✓',  },
-en: { install: 'Get app', cart: 'Cart', heroTitle: 'Dress like a queen', heroSub: "Women's, men's and children's clothes — and shoes. From Turkey, Dar es Salaam. Shop online, pay with M-Pesa.", shopNow: 'Start shopping ↓', tiktokLive: 'Watch LIVE on TikTok', searchPh: 'Search dresses, clothes or shoes…', emptyTitle: 'Nothing here yet', emptySub: 'New items are coming — check back soon.', aboutTitle: 'About the shop', aboutText: 'Angel Collection is a shop for women\'s, men\'s and children\'s clothes, and shoes — from Turkey. Find us in Mikocheni kwa Nyerere and Mwenge TRA, Dar es Salaam. We deliver across Tanzania and neighbouring countries.', callUs: 'Call us:', footerNote: 'Shop online • Pay with M-Pesa • Delivery across Tanzania', shop: '🛍️ Shop', myCart: 'My cart', cartSub: 'Your items are saved here. Type your area — the delivery price appears by itself. The order goes to WhatsApp, then you pay with M-Pesa.', cartEmptyTitle: 'Your cart is empty', cartEmptySub: 'Choose a dress you love and add it to the cart.', total: 'Total', yourDetails: 'Your details', fName: 'Your name', fPhone: 'Phone number (WhatsApp)', fTown: 'Your town / area', fTownPh: 'E.g. Dar es Salaam, Arusha, Mwanza…', fArea: 'Full delivery address', fAreaPh: 'E.g. Mikocheni, Rose Garden Road — house number, gate…', sendWa: 'Send order on WhatsApp', payMpesa: 'Pay with M-Pesa', mpesaScan: 'Scan this QR or type the number — it works from all networks and banks.', mpesaNote: 'Pay from all networks and banks — not Vodacom only.', iPaid: 'I have paid — Confirm on WhatsApp', backShop: 'Back to shop', addCart: 'Add to cart', ownerTitle: 'Owner area', ownerSub: 'See all products here. To add a new product, tap "Add product" — photo, name and price only.', tabProducts: 'Products', tabSettings: 'Settings',  openSheet: 'Open Google Sheet', sheetNote: 'Change products in the Google Sheet — add, delete or change prices, sizes and stock. When you finish, the shop updates itself after a few minutes.', tiktokNote: 'The TikTok LIVE link is set in the Google Sheet — on the "Settings" tab, write the link on the tiktokUrl row.', watchVideo: 'Watch video', save: 'Save', securityTitle: 'Security', changePin: 'Change PIN', regFinger: 'Turn on fingerprint / face', changeWord: 'Change secret word',  accountTitle: 'My account', accountSub: 'Make an account so your cart is saved — or keep shopping as a guest.', saveAccount: 'Save account', logout: 'Log out', installTitle: 'Put the app on your phone', useFinger: 'Use fingerprint / face',
+  accountNav: 'Ingia', loginSignup: 'Ingia / Jiandikishe', acctNote: 'Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.', myOrders: 'Oda zangu', noOrders: 'Hakuna oda bado.', hello: 'Karibu, ', needAcct: 'Jaza jina, simu na PIN ya tarakimu 4', payIntro: 'Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.', payStep1t: 'Tuma oda kwa WhatsApp', payStep1s: 'Bonyeza kitufe cha kijani chini.', payStep2t: 'Tunajibu na jumla', payStep2s: 'Bei ya gauni + delivery. Delivery inategemea mahali ulipo.', payStep3t: 'Lipa kwa M-Pesa', payStep3s: 'Lipa jumla hiyo kwa namba au QR hapa chini.', payStep4t: 'Tuma uthibitisho WhatsApp', payStep4s: 'Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.', tDress: 'Bidhaa', tDelivery: 'Delivery', tGrand: 'Jumla ya kulipa', delAsk: 'Uliza WhatsApp', delFinding: 'Inatafuta umbali wa delivery…', delUnknown: 'Hatukupata eneo hilo — delivery itajulikana WhatsApp.', delGpsFail: 'Hatukupata eneo lako — andika eneo kwa mkono.', useLocation: 'Tumia eneo langu', totalNoteAsk: 'Jumla ya mwisho itathibitishwa WhatsApp.', addProduct: 'Ongeza bidhaa', addProductNote: 'Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.', wizTitle: 'Ongeza bidhaa', wizSub: 'Picha, jina na bei tu — mengine ni hiari.', wizPick: 'Chagua picha ya bidhaa', wizDriveHelp: 'Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)', wizLink: 'Link ya picha (kutoka Google Drive)', wizName: 'Jina la bidhaa *', wizPrice: 'Bei (TZS) *', wizOptional: 'Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.', wizCat: 'Aina', wizSizes: 'Size (mf. 44,46,48)', wizSale: 'Bei ya punguzo (TZS) — hiari', wizDesc: 'Maelezo mafupi — hiari', wizVideo: 'Link ya video — hiari', wizPasteHelp: '1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.', wizCopy: 'Nakili mstari', next: 'Endelea →', wizBadLink: 'Link hii si ya picha — tumia link kutoka Google Drive', wizNeedPhoto: 'Weka link ya picha kwanza', wizNeedNamePrice: 'Andika jina la bidhaa na bei', wizCopied: 'Imenakiliwa ✓ — sasa bandika kwenye Sheet', orderStatusSent: 'Imetumwa WhatsApp ✓', orderStatusPaid: 'Imelipwa ✓', pricedItems: 'Bidhaa zenye bei', unpricedItems: 'Bidhaa bila bei', delOut: 'Eneo hilo liko nje ya Dar es Salaam — delivery itajulikana WhatsApp.', delBare: 'Andika eneo kamili — mf. barabara na eneo (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Eneo lako', delFound: 'Tumepata: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Tuma oda kwanza, halafu thibitisha malipo.', paidNeedCode: 'Andika namba ya muamala wa M-Pesa na kiasi ulicholipa.', txnCode: 'Namba ya muamala (M-Pesa)', amountPaid: 'Kiasi ulicholipa (TZS)', paidTitle: 'Umelipa? Thibitisha hapa', clearCart: 'Futa kikapu', cartCleared: 'Kikapu kimefutwa', noSizeAsk: 'Uliza dukani — bidhaa hii haina size bado', contactLine: 'Msaada? Tupigie 0713 626 943 • 0757 307 603 • @angelcollection_tz', missingFields: 'Tafadhali jaza: ', fNameShort: 'jina', fPhoneShort: 'simu', fTownShort: 'mji', fAreaShort: 'anwani',  },
+en: { install: 'Get app', cart: 'Cart', heroTitle: 'Dress like a queen', heroSub: "Women's dresses from Turkey, Dar es Salaam. Men's, children's and shoes coming soon. Shop online, pay with M-Pesa.", shopNow: 'Start shopping ↓', tiktokLive: 'Watch LIVE on TikTok', searchPh: 'Search dresses, clothes or shoes…', emptyTitle: 'Nothing here yet', emptySub: 'New items are coming — check back soon.', aboutTitle: 'About the shop', aboutText: 'Angel Collection is a shop for women\'s dresses from Turkey. Find us in Mikocheni kwa Nyerere and Mwenge TRA, Dar es Salaam. Men\'s, children\'s and shoes are coming soon. We deliver across Tanzania and neighbouring countries.', callUs: 'Call us:', footerNote: 'Shop online • Pay with M-Pesa • Delivery across Tanzania', shop: '🛍️ Shop', myCart: 'My cart', cartSub: 'Your items are saved here. Type your area — the delivery price appears by itself. The order goes to WhatsApp, then you pay with M-Pesa.', cartEmptyTitle: 'Your cart is empty', cartEmptySub: 'Choose a dress you love and add it to the cart.', total: 'Total', yourDetails: 'Your details', fName: 'Your name', fPhone: 'Phone number (WhatsApp)', fTown: 'Your town / area', fTownPh: 'E.g. Masaki, Mikocheni, Kariakoo…', fArea: 'Full delivery address', fAreaPh: 'E.g. Mikocheni, Rose Garden Road — house number, gate…', sendWa: 'Send order on WhatsApp', payMpesa: 'Pay with M-Pesa', mpesaScan: 'Scan this QR or type the number — it works from all networks and banks.', mpesaNote: 'Pay from all networks and banks — not Vodacom only.', iPaid: 'I have paid — Confirm on WhatsApp', backShop: 'Back to shop', addCart: 'Add to cart', ownerTitle: 'Owner area', ownerSub: 'See all products here. To add a new product, tap "Add product" — photo, name and price only.', tabProducts: 'Products', tabSettings: 'Settings',  openSheet: 'Open Google Sheet', sheetNote: 'Change products in the Google Sheet — add, delete or change prices, sizes and stock. When you finish, the shop updates itself after a few minutes.', tiktokNote: 'The TikTok LIVE link is set in the Google Sheet — on the "Settings" tab, write the link on the tiktokUrl row.', watchVideo: 'Watch video', save: 'Save', securityTitle: 'Security', changePin: 'Change PIN', regFinger: 'Turn on fingerprint / face', changeWord: 'Change secret word',  accountTitle: 'My account', accountSub: 'Make an account so your cart is saved — or keep shopping as a guest.', saveAccount: 'Save account', logout: 'Log out', installTitle: 'Put the app on your phone', useFinger: 'Use fingerprint / face',
   all: 'All', women: 'Women', men: 'Men', children: 'Children', shoes: 'Shoes', allSizes: 'All sizes', askWa: 'Price: ask on WhatsApp', askShop: 'Size: ask in the shop', sizesLabel: 'Sizes', added: 'Added to cart ✓', chooseSize: 'Choose a size first', needName: 'Write your name', needPhone: 'Write your phone number', needTown: 'Write your town / area', needAddress: 'Write the full delivery address', needSize: 'Choose the product size', orderSent: 'Order sent on WhatsApp ✓ — now wait for the total from Angel Collection.', paidOk: 'Thank you! Angel Collection will confirm your payment on WhatsApp.', copied: 'Copied ✓',  pinSet: 'Your PIN is set ✓', pinWrong: 'Wrong PIN — try again', locked: 'Locked for ', pinChanged: 'PIN changed ✓', wordChanged: 'Secret word changed ✓', fingerOk: 'Fingerprint turned on ✓', fingerFail: 'Fingerprint did not work — use your PIN', enterPin: 'Enter your 6-digit PIN', setPin: 'Set your new PIN (6 digits)', confirmPin: 'Repeat your new PIN', pinMismatch: 'PINs do not match — start again', enterCurrentPin: 'Enter your current PIN', enterOldWord: 'Type the old secret word', enterNewWord: 'Type the new secret word', confirmNewWord: 'Repeat the new secret word', wordMismatch: 'Words do not match — start again', noStock: 'Out of stock', priceNoteAsk: 'Some items have no price here — ask on WhatsApp. Angel Collection will reply with the final total (dress + delivery).', accountSaved: 'Account saved ✓', loggedOut: 'Logged out', productSaved: 'Product saved ✓', productDeleted: 'Product deleted',  ourProducts: 'Our products', trust1: '✓ M-Pesa payment', trust2: '✓ Delivery across Tanzania', trust3: '✓ Clothes from Turkey', saleFilter: '🔖 Sale',
-  accountNav: 'Log in', loginSignup: 'Log in / Sign up', acctNote: 'Your account lives on your phone — only yours. If you change phones, sign up again.', myOrders: 'My orders', noOrders: 'No orders yet.', hello: 'Welcome, ', needAcct: 'Fill name, phone and a 4-digit PIN', payIntro: 'Paying is simple — just 4 steps, and you pay after you get the total.', payStep1t: 'Send your order on WhatsApp', payStep1s: 'Tap the green button below.', payStep2t: 'We reply with the total', payStep2s: 'Dress + delivery. Delivery depends on where you live.', payStep3t: 'Pay with M-Pesa', payStep3s: 'Pay that total with the number or QR below.', payStep4t: 'Send the confirmation on WhatsApp', payStep4s: 'Send a screenshot of the payment — we confirm and send your dress.', tDress: 'Dresses', tDelivery: 'Delivery', tGrand: 'Total to pay', delAsk: 'Ask on WhatsApp', delFinding: 'Checking the delivery distance…', delUnknown: 'We could not find that place — delivery will be confirmed on WhatsApp.', delGpsFail: 'We could not get your location — please type your area.', useLocation: 'Use my location', totalNoteAsk: 'The final total will be confirmed on WhatsApp.', addProduct: 'Add product', addProductNote: 'Adding a product is simple: photo, name and price only — the rest is optional.', wizTitle: 'Add product', wizSub: 'Photo, name and price only — the rest is optional.', wizPick: 'Choose the product photo', wizDriveHelp: 'For the photo to show in the shop: 1. Open Google Drive, upload this photo. 2. Tap ⋮ on the photo → Share → Copy link. 3. Paste the link below. (The photo above is just a preview — the link is what the shop uses.)', wizLink: 'Photo link (from Google Drive)', wizName: 'Product name *', wizPrice: 'Price (TZS) *', wizOptional: 'These below are optional — leave them empty and the shop uses the usual defaults.', wizCat: 'Category', wizSizes: 'Sizes (e.g. 44,46,48)', wizSale: 'Sale price (TZS) — optional', wizDesc: 'Short description — optional', wizVideo: 'Video link — optional', wizPasteHelp: '1. Tap "Copy row". 2. Open the Google Sheet. 3. Tap the first cell of an empty row and paste. 4. Wait a few minutes — the product appears in the shop.', wizCopy: 'Copy row', next: 'Continue →', wizBadLink: 'That link is not a photo — use a link from Google Drive', wizNeedPhoto: 'Add the photo link first', wizNeedNamePrice: 'Write the product name and price', wizCopied: 'Copied ✓ — now paste it into the Sheet', orderStatusSent: 'Sent on WhatsApp ✓',  }
+  accountNav: 'Log in', loginSignup: 'Log in / Sign up', acctNote: 'Your account lives on your phone — only yours. If you change phones, sign up again.', myOrders: 'My orders', noOrders: 'No orders yet.', hello: 'Welcome, ', needAcct: 'Fill name, phone and a 4-digit PIN', payIntro: 'Paying is simple — just 4 steps, and you pay after you get the total.', payStep1t: 'Send your order on WhatsApp', payStep1s: 'Tap the green button below.', payStep2t: 'We reply with the total', payStep2s: 'Dress + delivery. Delivery depends on where you live.', payStep3t: 'Pay with M-Pesa', payStep3s: 'Pay that total with the number or QR below.', payStep4t: 'Send the confirmation on WhatsApp', payStep4s: 'Send a screenshot of the payment — we confirm and send your dress.', tDress: 'Dresses', tDelivery: 'Delivery', tGrand: 'Total to pay', delAsk: 'Ask on WhatsApp', delFinding: 'Checking the delivery distance…', delUnknown: 'We could not find that place — delivery will be confirmed on WhatsApp.', delGpsFail: 'We could not get your location — please type your area.', useLocation: 'Use my location', totalNoteAsk: 'The final total will be confirmed on WhatsApp.', addProduct: 'Add product', addProductNote: 'Adding a product is simple: photo, name and price only — the rest is optional.', wizTitle: 'Add product', wizSub: 'Photo, name and price only — the rest is optional.', wizPick: 'Choose the product photo', wizDriveHelp: 'For the photo to show in the shop: 1. Open Google Drive, upload this photo. 2. Tap ⋮ on the photo → Share → Copy link. 3. Paste the link below. (The photo above is just a preview — the link is what the shop uses.)', wizLink: 'Photo link (from Google Drive)', wizName: 'Product name *', wizPrice: 'Price (TZS) *', wizOptional: 'These below are optional — leave them empty and the shop uses the usual defaults.', wizCat: 'Category', wizSizes: 'Sizes (e.g. 44,46,48)', wizSale: 'Sale price (TZS) — optional', wizDesc: 'Short description — optional', wizVideo: 'Video link — optional', wizPasteHelp: '1. Tap "Copy row". 2. Open the Google Sheet. 3. Tap the first cell of an empty row and paste. 4. Wait a few minutes — the product appears in the shop.', wizCopy: 'Copy row', next: 'Continue →', wizBadLink: 'That link is not a photo — use a link from Google Drive', wizNeedPhoto: 'Add the photo link first', wizNeedNamePrice: 'Write the product name and price', wizCopied: 'Copied ✓ — now paste it into the Sheet', orderStatusSent: 'Sent on WhatsApp ✓', orderStatusPaid: 'Paid ✓', pricedItems: 'Priced items', unpricedItems: 'Unpriced items', delOut: 'That place is outside Dar es Salaam — delivery will be confirmed on WhatsApp.', delBare: 'Type a full address — e.g. street and area (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Your location', delFound: 'Found: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Send the order first, then confirm payment.', paidNeedCode: 'Enter the M-Pesa transaction code and the amount you paid.', txnCode: 'Transaction code (M-Pesa)', amountPaid: 'Amount you paid (TZS)', paidTitle: 'Have you paid? Confirm here', clearCart: 'Clear cart', cartCleared: 'Cart cleared', noSizeAsk: 'Ask in the shop — this item has no size yet', contactLine: 'Need help? Call 0713 626 943 • 0757 307 603 • @angelcollection_tz', missingFields: 'Please fill in: ', fNameShort: 'name', fPhoneShort: 'phone', fTownShort: 'town', fAreaShort: 'address',  }
 };
 
 let lang = localStorage.getItem(LS.lang) || 'sw';
@@ -157,6 +167,7 @@ function applyLang() {
   $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   $$('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   renderChips(); renderProducts(); renderCart(); updateAccountBtn();
+  if (modalProduct && !(modalProduct.sizes && modalProduct.sizes.length)) { const b = $('#pmAdd'); b.disabled = true; b.textContent = t('askShop'); }
 }
 $('#langToggle').addEventListener('click', () => { lang = lang === 'sw' ? 'en' : 'sw'; applyLang(); });
 
@@ -164,8 +175,15 @@ $('#langToggle').addEventListener('click', () => { lang = lang === 'sw' ? 'en' :
 let catFilter = 'all', sizeFilter = 'all', searchQ = '';
 const CATS = ['all', 'women', 'men', 'children', 'shoes'];
 const SIZES = ['all', 44, 46, 48, 50];
+function visibleCats() {
+  /* Hide empty categories: the shop must not advertise products it does
+     not have. 'all' always shows; a category shows only once it has at
+     least one product. Categories stay in the data. */
+  return CATS.filter(c => c === 'all' || PRODUCTS.some(p => p.category === c));
+}
 function renderChips() {
-  $('#catChips').innerHTML = CATS.map(c => `<button class="chip${catFilter === c ? ' on' : ''}" data-cat="${c}">${t(c)}</button>`).join('') + (hasSale(PRODUCTS) ? `<button class="chip sale${saleOnly ? ' on' : ''}" data-sale="1">${t('saleFilter')}</button>` : '');
+  if (!visibleCats().includes(catFilter)) catFilter = 'all';
+  $('#catChips').innerHTML = visibleCats().map(c => `<button class="chip${catFilter === c ? ' on' : ''}" data-cat="${c}">${t(c)}</button>`).join('') + (hasSale(PRODUCTS) ? `<button class="chip sale${saleOnly ? ' on' : ''}" data-sale="1">${t('saleFilter')}</button>` : '');
   $('#sizeChips').innerHTML = SIZES.map(s => `<button class="chip size${sizeFilter === s ? ' on' : ''}" data-size="${s}">${s === 'all' ? t('allSizes') : 'Size ' + s}</button>`).join('');
   $$('#catChips .chip').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.cat; renderChips(); renderProducts(); }));
   const saleBtn = $('#catChips [data-sale]');
@@ -213,7 +231,7 @@ function renderProducts() {
       <p class="card-sizes">${esc(sizeText(p))}</p>
       <p class="card-price">${priceText(p)}</p>
       ${p.sizes && p.sizes.length ? `<div class="size-pick">${p.sizes.map(s => `<button data-size="${s}" class="${selSize === s ? 'on' : ''}">${s}</button>`).join('')}</div>` : ''}
-      <button class="add-btn">${t('addCart')}</button>
+      ${p.sizes && p.sizes.length ? `<button class="add-btn">${t('addCart')}</button>` : `<button class="add-btn" disabled>${t('askShop')}</button>`}
     </div></article>`;
   }).join('');
   $$('.card', grid).forEach(card => {
@@ -262,6 +280,9 @@ function openProduct(p) {
   if (p.videoUrl) { pv.href = p.videoUrl; pv.classList.remove('hidden'); } else { pv.classList.add('hidden'); }
   const sp = $('#pmSizePick');
   sp.innerHTML = (p.sizes && p.sizes.length) ? p.sizes.map(s => `<button data-size="${s}" class="${modalSize === s ? 'on' : ''}">${s}</button>`).join('') : '';
+  const pmAdd = $('#pmAdd');
+  pmAdd.disabled = !(p.sizes && p.sizes.length);
+  pmAdd.textContent = (p.sizes && p.sizes.length) ? t('addCart') : t('askShop');
   $$('button', sp).forEach(b => b.addEventListener('click', () => { modalSize = Number(b.dataset.size); $$('button', sp).forEach(x => x.classList.toggle('on', x === b)); }));
   openDrawer($('#productModal'));
 }
@@ -273,13 +294,20 @@ function loadAccounts() { try { return JSON.parse(localStorage.getItem(LS.accts)
 function saveAccounts(a) { localStorage.setItem(LS.accts, JSON.stringify(a)); }
 function sessionPhone() { return localStorage.getItem(LS.session) || ''; }
 function sessionAccount() { const p = sessionPhone(); if (!p) return null; return loadAccounts()[p] || null; }
-function cartKey() { const p = sessionPhone(); return LS.cart + (p ? p : 'guest'); }
+/* ONE cart per phone: logging in or out never touches the cart, and the
+   header badge always equals what the cart drawer shows. (Accounts still
+   own their orders; the cart belongs to the phone.) */
+const CART_KEY = 'ac_cart_device', ORDERS_KEY = 'ac_orders_device';
+function cartKey() { return CART_KEY; }
 function getCart() { try { return JSON.parse(localStorage.getItem(cartKey()) || '[]'); } catch (e) { return []; } }
 function setCart(c) { localStorage.setItem(cartKey(), JSON.stringify(c)); updateCartBadge(); }
 function cartCount() { return getCart().reduce((n, i) => n + i.qty, 0); }
 function updateCartBadge() { const n = cartCount(); $('#cartCount').textContent = n; $('#navCartCount').textContent = n; }
 function addToCart(p, size) {
-  if (p.sizes && p.sizes.length && (size == null)) { toast(t('chooseSize')); return; }
+  /* A product with no sizes cannot be ordered at all — the order would
+     arrive with no size, and Mum would have to chase the customer. */
+  if (!p.sizes || !p.sizes.length) { toast(t('noSizeAsk')); return; }
+  if (size == null) { toast(t('chooseSize')); return; }
   const cart = getCart();
   const key = p.id + '|' + (size == null ? '' : size);
   const found = cart.find(i => (i.id + '|' + (i.size == null ? '' : i.size)) === key);
@@ -321,7 +349,11 @@ function renderCart() {
   const a = sessionAccount();
   if (a) { $('#coName').value = a.name || ''; $('#coPhone').value = a.phone || ''; }
   renderDelivery();
+  updateCartBadge();
+  validateOrderForm();
+  $('#paidStep').classList.toggle('hidden', !lastOrder);
 }
+$('#clearCartBtn').addEventListener('click', () => { setCart([]); localStorage.removeItem('ac_last_order'); lastOrder = null; $('#paidStep').classList.add('hidden'); renderCart(); toast(t('cartCleared')); });
 $('#cartBtn').addEventListener('click', () => { renderCart(); openDrawer($('#cartDrawer')); });
 $('#navCart').addEventListener('click', () => { renderCart(); openDrawer($('#cartDrawer')); });
 
@@ -343,29 +375,57 @@ $('#waOrderBtn').addEventListener('click', () => {
     return `${n + 1}. ${p.name} — Size ${i.size != null ? i.size : '—'} × ${i.qty} — ${priceStr}`;
   }).filter(Boolean);
   const priced = cart.reduce((s, i) => { const p = PRODUCTS.find(x => x.id === i.id); const u = p ? effPrice(p) : null; return s + (u ? u * i.qty : 0); }, 0);
-  const hasAsk = cart.some(i => { const p = PRODUCTS.find(x => x.id === i.id); return p && !p.price; });
+  const askCount = cart.reduce((n, i) => { const p = PRODUCTS.find(x => x.id === i.id); return n + ((p && !p.price) ? i.qty : 0); }, 0);
+  const hasAsk = askCount > 0;
   const d = delState.status === 'found' ? delState : null;
-  /* No firm TOTAL when any item is unpriced — stating one would leave
-     that item's price out. Mum quotes the full total on WhatsApp. */
-  const total = (priced > 0 && d && !hasAsk) ? priced + d.fee : null;
-  const dressLine = priced > 0 ? 'Bei ya bidhaa: ' + fmtTZS(priced) : 'Bei ya bidhaa: uliza WhatsApp';
+  /* A firm JUMLA only when every item is priced AND delivery is known.
+     Otherwise the message states the priced subtotal and the delivery
+     clearly, and says the final total comes on WhatsApp — it never asks
+     Mum to confirm a number that is not in the message. No emoji in the
+     WhatsApp text: some phones show them as broken characters. */
+  const firm = priced > 0 && d && !hasAsk;
+  const total = firm ? priced + d.fee : null;
+  const dressLine = t('pricedItems') + ': ' + (priced > 0 ? fmtTZS(priced) : '—');
+  const askLine = hasAsk ? t('unpricedItems') + ': ' + askCount : null;
   const delLine = d ? 'Delivery (' + d.km.toFixed(1) + ' km): ' + fmtTZS(d.fee) : 'Delivery: tutakujibu WhatsApp';
-  const totalLine = total ? 'JUMLA: ' + fmtTZS(total) : null;
-  const msg = `Habari Angel Collection! 🛍️ Oda yangu:\n${lines.join('\n')}\n${dressLine}\n${delLine}\n${totalLine ? totalLine + '\n' : ''}Jina: ${name}\nSimu: ${phone}\nMji: ${town}\nAnwani: ${addr}\n\nTafadhali thibitisha jumla hii. Asante!`;
-  lastOrder = { name, phone, town, addr, lines, priced, delivery: d ? { km: d.km, fee: d.fee } : null, total };
+  const totalLine = firm ? 'JUMLA: ' + fmtTZS(total) : 'Jumla ya mwisho: ' + t('totalNoteAsk');
+  const closeLine = firm ? 'Tafadhali thibitisha jumla hii. Asante!' : 'Tafadhali nijibu na jumla ya mwisho. Asante!';
+  const msg = `Habari Angel Collection! Oda yangu:\n${lines.join('\n')}\n${dressLine}\n${askLine ? askLine + '\n' : ''}${delLine}\n${totalLine}\nJina: ${name}\nSimu: ${phone}\nMji: ${town}\nAnwani: ${addr}\n\n${closeLine}`;
+  lastOrder = { name, phone, town, addr, lines, priced, askCount, delivery: d ? { km: d.km, fee: d.fee } : null, total, firm };
   saveOrder(lastOrder);
+  try { localStorage.setItem('ac_last_order', JSON.stringify(lastOrder)); } catch (e) { /* ignore */ }
+  $('#paidStep').classList.remove('hidden');
   window.open('https://wa.me/' + WA_SHOP + '?text=' + encodeURIComponent(msg), '_blank');
   toast(t('orderSent'));
 });
+/* "I have paid" only exists after an order was sent — and it can never
+   fake a payment: it asks for the M-Pesa transaction code and the amount
+   paid, lists the items, sizes and total, and uses the CURRENT form
+   details. It never clears the cart: if the customer closes WhatsApp
+   without sending, the order is still there. */
 $('#paidBtn').addEventListener('click', () => {
-  if (!lastOrder) return;
-  const msg = `Habari Angel Collection! Nimelipa kwa M-Pesa.${lastOrder.total ? '\nJumla niliyolipa: ' + fmtTZS(lastOrder.total) : ''}\nJina: ${lastOrder.name}\nSimu: ${lastOrder.phone}\nMji: ${lastOrder.town}\nTafadhali thibitisha malipo yangu. Asante!`;
+  if (!lastOrder) { toast(t('paidNeedOrder')); return; }
+  const code = $('#txnCode').value.trim().toUpperCase();
+  const amount = Number(String($('#paidAmount').value).replace(/[^0-9]/g, ''));
+  if (!code || !amount) { toast(t('paidNeedCode')); return; }
+  const name = $('#coName').value.trim() || lastOrder.name;
+  const phone = $('#coPhone').value.trim() || lastOrder.phone;
+  const town = $('#coTown').value.trim() || lastOrder.town;
+  const addr = $('#coArea').value.trim() || lastOrder.addr;
+  const totalLine = lastOrder.total ? 'JUMLA ya oda: ' + fmtTZS(lastOrder.total) : 'Jumla ya mwisho: ' + t('totalNoteAsk');
+  const msg = `Habari Angel Collection! Nimelipa kwa M-Pesa.\nNamba ya muamala: ${code}\nKiasi nilicholipa: ${fmtTZS(amount)}\n\nOda yangu:\n${lastOrder.lines.join('\n')}\n${totalLine}\nJina: ${name}\nSimu: ${phone}\nMji: ${town}\nAnwani: ${addr}\n\nTafadhali thibitisha malipo yangu. Asante!`;
+  markOrderPaid(lastOrder, code, amount);
   window.open('https://wa.me/' + WA_SHOP + '?text=' + encodeURIComponent(msg), '_blank');
-  setCart([]);
-  renderCart();
-  closeAll();
   toast(t('paidOk'));
 });
+function markOrderPaid(order, code, amount) {
+  const list = getOrders();
+  const idx = list.findIndex(o => o.date === order.date);
+  if (idx >= 0) {
+    list[idx].status = 'paid'; list[idx].txnCode = code; list[idx].amountPaid = amount;
+    try { localStorage.setItem(ordersKey(), JSON.stringify(list.slice(0, 20))); } catch (e) { /* ignore */ }
+  }
+}
 $('#backShopBtn').addEventListener('click', closeAll);
 
 /* ---------- delivery: LIVE road distance, never guessed ----------
@@ -374,7 +434,7 @@ $('#backShopBtn').addEventListener('click', closeAll);
    geocodes it live with Nominatim, then measures the real driving route
    from the shop with OSRM. If either lookup fails, delivery is "ask on
    WhatsApp" — the shop never invents a distance or a price. */
-let delState = { status: 'idle', km: null, fee: null, label: '' };
+let delState = { status: 'idle', km: null, fee: null, label: '', short: '' };
 let cartPriced = 0, cartHasAsk = false;
 function deliveryFee(km) {
   return Math.max(DELIVERY.minimum, Math.round((DELIVERY.baseFare + DELIVERY.perKm * km) / 100) * 100);
@@ -401,11 +461,90 @@ function renderTownSuggestions() {
   const dl = $('#townList'); if (!dl) return;
   dl.innerHTML = DELIVERY.suggestions.map(a => `<option value="${esc(a)}">`).join('');
 }
+/* Dar es Salaam only: lat -7.15..-6.35, lon 38.95..39.55. Any point
+   outside this box — or a route longer than 60 km — is upcountry:
+   delivery is quoted by Mum on WhatsApp (bus/courier), never priced
+   from ride-hailing rates. */
+const DSM_BOX = { latMin: -7.15, latMax: -6.35, lonMin: 38.95, lonMax: 39.55 };
+const MAX_DELIVERY_KM = 60;
+/* Towns outside Dar es Salaam. Typing one of these on its own must never
+   price a delivery: Nominatim matches town names to streets named after
+   them inside Dar es Salaam ("Arusha" -> Arusha Street, Ilala;
+   "Mwanza" -> Mwanza Street, Ilala). */
+const UPCOUNTRY_TOWNS = ['arusha', 'mwanza', 'mbeya', 'dodoma', 'morogoro', 'tanga', 'moshi', 'iringa', 'singida', 'tabora', 'kigoma', 'shinyanga', 'musoma', 'bukoba', 'sumbawanga', 'songea', 'lindi', 'mtwara', 'njombe', 'babati', 'karatu', 'geita', 'kahama', 'bariadi', 'handeni', 'korogwe', 'same', 'rombo', 'hai', 'siha', 'mpanda', 'kasulu', 'kibondo', 'uvinza', 'nzega', 'igunga', 'manyoni', 'kondoa', 'mpwapwa', 'kilosa', 'ifakara', 'mahenge', 'kyela', 'tukuyu', 'chunya', 'mbozi', 'ileje', 'kilimanjaro', 'tarime', 'bunda', 'serengeti', 'ngorongoro', 'monduli', 'meru', 'mkuranga', 'kibaha', 'bagamoyo', 'pwani', 'zanzibar', 'pemba', 'unguja', 'chake', 'wete', 'mkoani'];
+function normQ(q) { return String(q || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function inDsmBox(lat, lon) { return lat >= DSM_BOX.latMin && lat <= DSM_BOX.latMax && lon >= DSM_BOX.lonMin && lon <= DSM_BOX.lonMax; }
+function straightKm(lat, lon) {
+  const R = 6371, dLa = (lat - SHOP_LAT) * Math.PI / 180, dLo = (lon - SHOP_LON) * Math.PI / 180;
+  const a = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(SHOP_LAT * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function shortPlace(r) {
+  const a = r.address || {};
+  const parts = [a.road, a.suburb || a.neighbourhood || a.quarter || a.subward, a.city || a.town || a.village].filter(Boolean);
+  return parts.join(', ') || (r.display_name || '').split(',').slice(0, 2).join(',').trim();
+}
+/* Decide whether a Nominatim result may be priced. Returns 'ok',
+   'out' (outside Dar es Salaam / upcountry) or 'bare' (too vague — no
+   street or area the customer actually typed). */
+function geocodeVerdict(q, r) {
+  if (!r) return 'unknown';
+  const a = r.address || {};
+  const lat = parseFloat(r.lat), lon = parseFloat(r.lon);
+  const words = normQ(q).split(' ').filter(Boolean);
+  const first = words[0] || '';
+  const generic = new Set(['town', 'city', 'tanzania', 'dar', 'es', 'salaam']);
+  const meaningful = words.filter(w => !generic.has(w));
+  /* A bare upcountry town name must never price: it matches a street
+     named after it inside Dar es Salaam. */
+  if (UPCOUNTRY_TOWNS.includes(first) && meaningful.length <= 1) return 'out';
+  if (!inDsmBox(lat, lon) && a['ISO3166-2-lvl4'] !== 'TZ-02') return 'out';
+  if (straightKm(lat, lon) > MAX_DELIVERY_KM) return 'out';
+  /* A named Dar es Salaam area from the shop's own suggestions list
+     (Masaki, Kariakoo, Bunju, ...) prices at its centroid — those names
+     are areas, not streets. */
+  const qn = normQ(q);
+  if (DELIVERY.suggestions.some(x => normQ(x) === qn)) return 'ok';
+  const road = (a.road || '').toLowerCase();
+  const sub = ((a.suburb || '') + ' ' + (a.neighbourhood || '') + ' ' + (a.quarter || '') + ' ' + (a.subward || '')).toLowerCase();
+  const hasRoadWord = road && meaningful.some(w => w.length > 2 && road.includes(w));
+  const hasSubWord = sub && meaningful.some(w => w.length > 2 && sub.includes(w));
+  if (hasRoadWord || hasSubWord) {
+    /* One word that only matched a street named after it ("Arusha" ->
+       Arusha Street) is not a real address. */
+    if (words.length === 1 && road && road.includes(words[0]) && !hasSubWord) return 'out';
+    return 'ok';
+  }
+  /* Roadless ward/area match (Kariakoo, Sinza, Kigamboni, ...): the
+     place itself is the address. */
+  const name0 = (r.name || (r.display_name || '').split(',')[0] || '').toLowerCase().trim();
+  const hasNameWord = name0 && meaningful.some(w => w.length > 2 && name0.includes(w));
+  if (hasNameWord && !road && (r.class === 'boundary' || r.class === 'place')) return 'ok';
+  return 'bare';
+}
+/* Same typed address -> same coordinates, every time: the resolved place
+   is cached on the phone, so the price never changes between visits.
+   (Roads are split into segments in the map data, and different segments
+   have different representative points — without the cache the same
+   street could price differently on different days.) */
+function geoCacheGet(q) { try { return JSON.parse(localStorage.getItem('ac_geo_' + normQ(q)) || 'null'); } catch (e) { return null; } }
+function geoCacheSet(q, v) { try { localStorage.setItem('ac_geo_' + normQ(q), JSON.stringify(v)); } catch (e) { /* storage full */ } }
 async function geocodePlace(q) {
+  const cached = geoCacheGet(q);
+  if (cached) return cached;
   const res = await fetch(NOMINATIM + encodeURIComponent(q + ', Dar es Salaam, Tanzania'));
   const data = await res.json();
   if (!data || !data.length) return null;
-  return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), name: data[0].display_name || q };
+  /* Deterministic pick: the first result the verdict accepts. */
+  let picked = null, why = 'unknown';
+  for (const r of data) {
+    const v = geocodeVerdict(q, r);
+    if (v === 'ok') { picked = r; why = 'ok'; break; }
+    if (!picked) { picked = r; why = v; }
+  }
+  const out = picked ? { lat: parseFloat(picked.lat), lon: parseFloat(picked.lon), name: shortPlace(picked), verdict: why } : null;
+  if (out) geoCacheSet(q, out);
+  return out;
 }
 async function routeKm(lat, lon) {
   const res = await fetch(OSRM + SHOP_LON + ',' + SHOP_LAT + ';' + lon + ',' + lat + '?overview=false');
@@ -420,32 +559,35 @@ function scheduleDeliveryLookup() {
 }
 async function lookupDelivery(q) {
   const mySeq = ++delSeq;
-  if (!q || q.length < 3) { delState = { status: 'idle', km: null, fee: null, label: '' }; renderDelivery(); return; }
-  delState = { status: 'finding', km: null, fee: null, label: q }; renderDelivery();
+  if (!q || q.length < 3) { delState = { status: 'idle', km: null, fee: null, label: '', short: '' }; renderDelivery(); return; }
+  delState = { status: 'finding', km: null, fee: null, label: q, short: '' }; renderDelivery();
   try {
     const place = await geocodePlace(q);
     if (mySeq !== delSeq) return;
-    if (!place) { delState = { status: 'unknown', km: null, fee: null, label: q }; renderDelivery(); return; }
+    if (!place) { delState = { status: 'unknown', km: null, fee: null, label: q, short: '' }; renderDelivery(); return; }
+    if (place.verdict !== 'ok') { delState = { status: place.verdict === 'out' ? 'out' : 'bare', km: null, fee: null, label: q, short: '' }; renderDelivery(); return; }
     const km = await routeKm(place.lat, place.lon);
     if (mySeq !== delSeq) return;
-    if (km == null) { delState = { status: 'unknown', km: null, fee: null, label: q }; renderDelivery(); return; }
-    delState = { status: 'found', km: km, fee: deliveryFee(km), label: place.name || q };
+    if (km == null || km > MAX_DELIVERY_KM) { delState = { status: 'out', km: null, fee: null, label: q, short: '' }; renderDelivery(); return; }
+    delState = { status: 'found', km: km, fee: deliveryFee(km), label: place.name || q, short: place.name || q };
     renderDelivery();
   } catch (e) {
     if (mySeq !== delSeq) return;
-    delState = { status: 'unknown', km: null, fee: null, label: q }; renderDelivery();
+    delState = { status: 'unknown', km: null, fee: null, label: q, short: '' }; renderDelivery();
   }
 }
 function lookupDeliveryGPS() {
   if (!navigator.geolocation) { toast(t('delGpsFail')); return; }
-  delState = { status: 'finding', km: null, fee: null, label: '' }; renderDelivery();
+  delState = { status: 'finding', km: null, fee: null, label: '', short: '' }; renderDelivery();
   navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    if (!inDsmBox(lat, lon) || straightKm(lat, lon) > MAX_DELIVERY_KM) { delState = { status: 'out', km: null, fee: null, label: '', short: '' }; renderDelivery(); return; }
     let km = null;
-    try { km = await routeKm(pos.coords.latitude, pos.coords.longitude); } catch (e) { km = null; }
-    if (km == null) { delState = { status: 'unknown', km: null, fee: null, label: '' }; }
-    else { delState = { status: 'found', km: km, fee: deliveryFee(km), label: '' }; delSkipNext = true; $('#coTown').value = t('useLocation'); }
+    try { km = await routeKm(lat, lon); } catch (e) { km = null; }
+    if (km == null || km > MAX_DELIVERY_KM) { delState = { status: 'out', km: null, fee: null, label: '', short: '' }; }
+    else { delState = { status: 'found', km: km, fee: deliveryFee(km), label: '', short: t('yourSpot') }; delSkipNext = true; $('#coTown').value = t('useLocation'); }
     renderDelivery();
-  }, () => { delState = { status: 'unknown', km: null, fee: null, label: '' }; renderDelivery(); toast(t('delGpsFail')); }, { timeout: 15000 });
+  }, () => { delState = { status: 'unknown', km: null, fee: null, label: '', short: '' }; renderDelivery(); toast(t('delGpsFail')); }, { timeout: 15000 });
 }
 function renderDelivery() {
   const st = $('#delStatus');
@@ -459,12 +601,20 @@ function renderDelivery() {
   else if (delState.status === 'found') {
     delText = fmtTZS(delState.fee);
     grand = firmTotal ? fmtTZS(cartPriced + delState.fee) : t('askWa');
-    statusHtml = (lang === 'sw' ? 'Umbali kutoka dukani: <b>' + delState.km.toFixed(1) + ' km</b> — delivery ' + fmtTZS(delState.fee) : 'Distance from the shop: <b>' + delState.km.toFixed(1) + ' km</b> — delivery ' + fmtTZS(delState.fee));
+    statusHtml = esc(t('delFound').replace('{name}', delState.short || delState.label).replace('{km}', delState.km.toFixed(1)).replace('{fee}', fmtTZS(delState.fee)));
     if (!firmTotal) note = t('totalNoteAsk');
   }
+  else if (delState.status === 'out') { delText = t('delAsk'); grand = t('askWa'); statusHtml = esc(t('delOut')); note = t('totalNoteAsk'); }
+  else if (delState.status === 'bare') { delText = t('delAsk'); grand = t('askWa'); statusHtml = esc(t('delBare')); note = t('totalNoteAsk'); }
   else if (delState.status === 'unknown') { delText = t('delAsk'); grand = t('askWa'); statusHtml = esc(t('delUnknown')); note = t('totalNoteAsk'); }
   if (st) st.innerHTML = statusHtml;
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  /* The "Bidhaa" row is only a subtotal of the priced items — say so
+     plainly when an unpriced item is in the cart. The grand-total row
+     stays hidden until the total is firm. */
+  const dressLabel = cartHasAsk ? t('pricedItems') : t('tDress');
+  set('#cartDressLabel', dressLabel);
+  set('#payDressLabel', dressLabel);
   set('#cartTotal', dress);
   set('#cartDelivery', delText);
   set('#cartGrandTotal', grand);
@@ -472,20 +622,39 @@ function renderDelivery() {
   set('#payDeliveryTotal', delText);
   set('#payGrandTotal', grand);
   set('#payTotalNote', note);
+  const cg = $('#cartGrandRow'); if (cg) cg.classList.toggle('hidden', !firmTotal);
+  const pg = $('#payGrandRow'); if (pg) pg.classList.toggle('hidden', !firmTotal);
 }
 $('#coTown').addEventListener('input', () => { if (delSkipNext) { delSkipNext = false; return; } scheduleDeliveryLookup(); });
 $('#gpsBtn').addEventListener('click', lookupDeliveryGPS);
+/* The order button stays disabled until name, phone, town and full
+   address are all filled — and the hint names exactly what is missing. */
+function validateOrderForm() {
+  const btn = $('#waOrderBtn');
+  const name = $('#coName').value.trim(), phone = $('#coPhone').value.trim();
+  const town = $('#coTown').value.trim(), addr = $('#coArea').value.trim();
+  const missing = [];
+  if (!name) missing.push(t('fNameShort'));
+  if (!phone) missing.push(t('fPhoneShort'));
+  if (!town) missing.push(t('fTownShort'));
+  if (!addr) missing.push(t('fAreaShort'));
+  btn.disabled = missing.length > 0;
+  const hint = $('#formHint');
+  if (hint) hint.textContent = missing.length ? t('missingFields') + missing.join(', ') : '';
+}
+['coName', 'coPhone', 'coTown', 'coArea'].forEach(id => $('#' + id).addEventListener('input', validateOrderForm));
 
 /* ---------- customer accounts (device-local — no server) ----------
    Accounts live on this phone only. Each account is keyed by phone
    number; its cart and its orders belong to that number, so one customer
    never sees another customer's cart or orders. Signing in on a new phone
    starts fresh there — the customer signs up again. */
-function ordersKey() { const p = sessionPhone(); return 'ac_orders_' + (p || 'guest'); }
+function ordersKey() { return ORDERS_KEY; }
 function getOrders() { try { return JSON.parse(localStorage.getItem(ordersKey()) || '[]'); } catch (e) { return []; } }
 function saveOrder(o) {
+  o.date = o.date || new Date().toISOString();
   const list = getOrders();
-  list.unshift(Object.assign({ date: new Date().toISOString(), status: 'sent' }, o));
+  list.unshift(Object.assign({ status: 'sent' }, o));
   try { localStorage.setItem(ordersKey(), JSON.stringify(list.slice(0, 20))); } catch (e) { /* storage full: the order still went out on WhatsApp */ }
 }
 function updateAccountBtn() {
@@ -501,7 +670,7 @@ function renderAccountDrawer() {
   const orders = getOrders();
   $('#acctOrders').innerHTML = orders.length ? orders.map(o => {
     const when = new Date(o.date).toLocaleDateString(lang === 'sw' ? 'sw-TZ' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    return `<div class="ord"><b>${esc(when)}</b> • ${t('orderStatusSent')}<br>${o.lines.map(esc).join('<br>')}<br>${o.total ? '<b>JUMLA: ' + fmtTZS(o.total) + '</b>' : esc(o.delivery ? 'Delivery: ' + fmtTZS(o.delivery.fee) : t('delAsk'))}</div>`;
+    return `<div class="ord"><b>${esc(when)}</b> • ${o.status === 'paid' ? t('orderStatusPaid') : t('orderStatusSent')}<br>${o.lines.map(esc).join('<br>')}<br>${o.txnCode ? 'Muamala: ' + esc(o.txnCode) + ' • ' + fmtTZS(o.amountPaid || 0) + '<br>' : ''}${o.total ? '<b>JUMLA: ' + fmtTZS(o.total) + '</b>' : esc(o.delivery ? 'Delivery: ' + fmtTZS(o.delivery.fee) : t('delAsk'))}</div>`;
   }).join('') : `<p style="color:var(--muted)">${t('noOrders')}</p>`;
 }
 async function loginOrSignup() {
@@ -519,11 +688,19 @@ async function loginOrSignup() {
   }
   saveAccounts(accts);
   localStorage.setItem(LS.session, key);
+  $('#acName').value = ''; $('#acPhone').value = ''; $('#acPin').value = '';
   toast(t('accountSaved')); renderAccountDrawer(); updateAccountBtn(); updateCartBadge(); renderCart();
 }
 $('#navAccount').addEventListener('click', () => { renderAccountDrawer(); openDrawer($('#accountDrawer')); });
 $('#acSaveBtn').addEventListener('click', loginOrSignup);
-$('#acLogoutBtn').addEventListener('click', () => { localStorage.removeItem(LS.session); toast(t('loggedOut')); renderAccountDrawer(); updateAccountBtn(); updateCartBadge(); renderCart(); });
+$('#acLogoutBtn').addEventListener('click', () => {
+  /* Logging out never touches the cart — it stays exactly as it was. */
+  localStorage.removeItem(LS.session);
+  localStorage.removeItem('ac_last_order'); lastOrder = null;
+  $('#acName').value = ''; $('#acPhone').value = ''; $('#acPin').value = '';
+  $('#paidStep').classList.add('hidden');
+  toast(t('loggedOut')); renderAccountDrawer(); updateAccountBtn(); updateCartBadge(); renderCart();
+});
 
 /* ---------- owner: 5-tap entry + lock screen ---------- */
 let lockMode = 'verify', pinEntry = '', tempPin = '', tempWord = '', bioFails = 0;
@@ -617,16 +794,17 @@ function openLock(mode) {
   $('#bioBtn').classList.toggle('hidden', !canBio);
   openDrawer($('#lockDrawer'));
 }
-/* 5 taps on the shop name — forgiving on purpose: any 5 taps within 8
-   seconds, at any human speed (even a full second apart). pointerdown
-   counts the tap; a click only counts when it did NOT just follow a
-   pointer tap (keyboard / synthetic clicks), so one real tap — even a
-   slow press held down — is never counted twice. No visible hint — the
-   door stays hidden. */
+/* 5 taps on the shop name — forgiving on purpose: any 5 taps within 30
+   seconds, at any human speed (even several seconds apart, even a slow
+   press held down for a second or more). pointerdown counts the tap; a
+   click only counts when it did NOT just follow a pointer tap (keyboard
+   / synthetic clicks), so one real tap — however slow — is counted
+   exactly once and never missed. No visible hint — the door stays
+   hidden. */
 let tapTimes = [], lastBrandPointer = 0, lastBrandPointerUp = 0;
 function brandTap() {
   const now = Date.now();
-  tapTimes = tapTimes.filter(x => now - x <= 8000);
+  tapTimes = tapTimes.filter(x => now - x <= 30000);
   tapTimes.push(now);
   if (tapTimes.length >= 5) { tapTimes = []; openLock(pinHashStored() ? 'verify' : 'setup'); }
 }
@@ -634,7 +812,7 @@ $('#brandName').addEventListener('pointerdown', () => { lastBrandPointer = Date.
 $('#brandName').addEventListener('pointerup', () => { lastBrandPointerUp = Date.now(); });
 $('#brandName').addEventListener('click', () => {
   const now = Date.now();
-  if (now - lastBrandPointer > 700 && now - lastBrandPointerUp > 500) brandTap();
+  if (now - lastBrandPointer > 1200 && now - lastBrandPointerUp > 700) brandTap();
 });
 /* WebAuthn fingerprint / face (device-local; PIN is always the fallback) */
 function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -779,6 +957,28 @@ try {
   }
   localStorage.removeItem(LS.account);
 } catch (e) { /* guest */ }
+/* One cart per phone (and one orders list): merge the old per-account
+   keys into the single device keys once, so nobody's cart or orders
+   vanish when the key changes. */
+try {
+  if (!localStorage.getItem('ac_cart_migrated_v2')) {
+    const merged = {};
+    const mergeInto = key => { try { (JSON.parse(localStorage.getItem(key) || '[]') || []).forEach(i => { const k = i.id + '|' + (i.size == null ? '' : i.size); if (merged[k]) merged[k].qty += i.qty || 1; else merged[k] = { id: i.id, size: i.size == null ? null : i.size, qty: i.qty || 1 }; }); } catch (e) { /* ignore */ } };
+    mergeInto('ac_cart_guest');
+    const sp = sessionPhone();
+    if (sp) mergeInto('ac_cart_' + sp);
+    const items = Object.values(merged);
+    if (items.length) localStorage.setItem(CART_KEY, JSON.stringify(items));
+    const mergedOrders = [];
+    const mergeOrders = key => { try { (JSON.parse(localStorage.getItem(key) || '[]') || []).forEach(o => mergedOrders.push(o)); } catch (e) { /* ignore */ } };
+    mergeOrders('ac_orders_guest');
+    if (sp) mergeOrders('ac_orders_' + sp);
+    if (mergedOrders.length) localStorage.setItem(ORDERS_KEY, JSON.stringify(mergedOrders.slice(0, 20)));
+    localStorage.setItem('ac_cart_migrated_v2', '1');
+  }
+} catch (e) { /* ignore */ }
+/* Restore the last sent order so "I have paid" survives a reload. */
+try { const lo = JSON.parse(localStorage.getItem('ac_last_order') || 'null'); if (lo && lo.lines) { lastOrder = lo; } } catch (e) { /* ignore */ }
 buildPad();
 $('#bioNote').textContent = (window.PublicKeyCredential && window.isSecureContext)
   ? (lang === 'sw' ? 'Simu hii inasaidia alama ya kidole / uso.' : 'This phone supports fingerprint / face.')

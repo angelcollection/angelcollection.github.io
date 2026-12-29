@@ -7,8 +7,9 @@
 <meta name="description" content="Angel Collection — duka la nguo za kike, kiume na watoto na viatu, Mikocheni, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa, delivery Tanzania nzima.">
 <meta name="theme-color" content="#6B1F2A">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -234,9 +235,10 @@ footer b{color:var(--burgundy)}
   <div id="cartItems"></div>
   <div id="cartEmpty" class="empty"><b data-i18n="cartEmptyTitle">Kikapu chako kiko wazi</b><span data-i18n="cartEmptySub">Chagua gauni unalopenda na uweke kikapuni.</span></div>
   <div id="cartFooter" class="hidden">
-    <div class="total-row"><span data-i18n="tDress">Bidhaa</span><span id="cartTotal">—</span></div>
+    <button class="btn btn-ghost" id="clearCartBtn" style="width:100%;padding:10px;margin-bottom:10px">🗑 <span data-i18n="clearCart">Futa kikapu</span></button>
+    <div class="total-row"><span id="cartDressLabel" data-i18n="tDress">Bidhaa</span><span id="cartTotal">—</span></div>
     <div class="total-row"><span data-i18n="tDelivery">Delivery</span><span id="cartDelivery">—</span></div>
-    <div class="total-row grand"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="cartGrandTotal">—</span></div>
+    <div class="total-row grand" id="cartGrandRow"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="cartGrandTotal">—</span></div>
     <div class="note" id="priceNote"></div>
     <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="yourDetails">Taarifa zako</h3>
     <div class="field"><label data-i18n="fName">Jina lako</label><input id="coName" autocomplete="name"></div>
@@ -253,9 +255,9 @@ footer b{color:var(--burgundy)}
         <li><span class="n">4</span><div><b data-i18n="payStep4t">Tuma uthibitisho WhatsApp</b><span data-i18n="payStep4s">Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.</span></div></li>
       </ol>
       <div class="pay-total" id="payTotalBox">
-        <div class="pay-total-row"><span data-i18n="tDress">Bidhaa</span><span id="payDressTotal">—</span></div>
+        <div class="pay-total-row"><span id="payDressLabel" data-i18n="tDress">Bidhaa</span><span id="payDressTotal">—</span></div>
         <div class="pay-total-row"><span data-i18n="tDelivery">Delivery</span><span id="payDeliveryTotal">—</span></div>
-        <div class="pay-total-row grand"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="payGrandTotal">—</span></div>
+        <div class="pay-total-row grand" id="payGrandRow"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="payGrandTotal">—</span></div>
         <p class="pay-total-note" id="payTotalNote"></p>
       </div>
       <p style="font-size:13.5px;color:var(--muted)" data-i18n="mpesaScan">Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.</p>
@@ -263,10 +265,17 @@ footer b{color:var(--burgundy)}
       <div class="mpesa-num">50612917</div>
       <div class="mpesa-name">ANGEL COLLECTION MIKOCHENI</div>
       <p style="font-size:13px;color:var(--muted)" data-i18n="mpesaNote">Lipa kutoka mitandao yote na benki — si Vodacom tu.</p>
-      <button class="btn btn-burg" id="paidBtn" style="width:100%;padding:13px;margin-top:10px">✓ <span data-i18n="iPaid">Nimelipa — Thibitisha WhatsApp</span></button>
       <button class="btn btn-ghost" id="backShopBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="backShop">Rudi dukani</button>
     </div>
+    <p class="del-status" id="formHint"></p>
     <button class="btn btn-wa" id="waOrderBtn" style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
+    <p style="text-align:center;font-size:13px;color:var(--muted);margin:12px 0 0" data-i18n="contactLine">Msaada? Tupigie 0713 626 943 • 0757 307 603 • @angelcollection_tz</p>
+    <div id="paidStep" class="hidden" style="margin-top:16px">
+      <h3 style="color:var(--burgundy);margin-bottom:10px" data-i18n="paidTitle">Umelipa? Thibitisha hapa</h3>
+      <div class="field"><label data-i18n="txnCode">Namba ya muamala (M-Pesa)</label><input id="txnCode" autocomplete="off" placeholder="Mf. QJ7X8Y9Z0A"></div>
+      <div class="field"><label data-i18n="amountPaid">Kiasi ulicholipa (TZS)</label><input id="paidAmount" inputmode="numeric" placeholder="Mf. 529600"></div>
+      <button class="btn btn-burg" id="paidBtn" style="width:100%;padding:13px">✓ <span data-i18n="iPaid">Nimelipa — Thibitisha WhatsApp</span></button>
+    </div>
   </div>
 </div>
 
@@ -361,7 +370,7 @@ footer b{color:var(--burgundy)}
   <div id="acctLoggedOut">
     <div class="field"><label data-i18n="fName">Jina lako</label><input id="acName" autocomplete="name"></div>
     <div class="field"><label data-i18n="fPhone">Namba ya simu</label><input id="acPhone" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><label>PIN (tarakimu 4)</label><input id="acPin" inputmode="numeric" maxlength="4"></div>
+    <div class="field"><label>PIN (tarakimu 4)</label><input id="acPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
     <button class="btn btn-burg" id="acSaveBtn" style="width:100%;padding:13px" data-i18n="loginSignup">Ingia / Jiandikishe</button>
     <p class="note" data-i18n="acctNote">Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.</p>
   </div>
