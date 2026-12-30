@@ -245,7 +245,7 @@ footer b{color:var(--burgundy)}
 .pay-total-row.grand{font-weight:800;font-size:16px;color:var(--burgundy);border-top:1px solid #BFE3B4;padding-top:8px;margin-top:6px}
 .pay-total-note{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5}
 .total-row.grand{font-size:17px;color:var(--burgundy);border-top:2px solid var(--gold);padding-top:12px}
-.gps-btn{margin-top:8px;width:100%;padding:10px}
+.gps-btn{margin-top:8px;flex:1;padding:10px 6px;font-size:13px}
 .del-status{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;min-height:18px}
 .del-status b{color:var(--green)}
 .acct-orders .ord{background:var(--glass);border:1px solid var(--glass-brd);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;line-height:1.6}
@@ -420,7 +420,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
     <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="yourDetails">Taarifa zako</h3>
     <div class="field"><label data-i18n="fName" for="coName">Jina lako</label><input id="coName" autocomplete="name"></div>
     <div class="field"><label data-i18n="fPhone" for="coPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><label data-i18n="fTown" for="coTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><button type="button" class="btn btn-ghost gps-btn" id="findDelBtn">🔍 <span data-i18n="findDelivery">Tafuta delivery</span></button><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div>
+    <div class="field"><label data-i18n="fTown" for="coTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost gps-btn" id="findDelBtn">🔍 <span data-i18n="findDelivery">Tafuta delivery</span></button><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div></div>
     <div class="field"><label data-i18n="fArea" for="coArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
     <div id="mpesaStep" class="mpesa-box">
       <h3 data-i18n="payMpesa">Lipa kwa M-Pesa</h3>

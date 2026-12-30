@@ -779,7 +779,17 @@ function renderCart() {
   }).join('');
   $$('[data-act]', box).forEach(b => b.addEventListener('click', () => {
     const c = getCart(); const i = c[Number(b.dataset.idx)]; if (!i) return;
-    if (b.dataset.act === 'inc') i.qty++;
+    /* The + button must respect the same per-size stock limit as
+       addToCart — without this, a customer could press + past the
+       stock (ChatGPT found 4 in the basket when only 2 existed for
+       size 48). A blank stock cell means "no limit set", exactly as
+       in addToCart. */
+    if (b.dataset.act === 'inc') {
+      const p = PRODUCTS.find(x => x.id === i.id);
+      const limit = p ? sizeQty(p, i.size) : null;
+      if (limit != null && i.qty >= limit) { toast(t('noStock')); return; }
+      i.qty++;
+    }
     if (b.dataset.act === 'dec') { i.qty--; if (i.qty <= 0) c.splice(Number(b.dataset.idx), 1); }
     if (b.dataset.act === 'del') c.splice(Number(b.dataset.idx), 1);
     setCart(c); renderCart();
@@ -850,6 +860,25 @@ $('#waOrderBtn').addEventListener('click', () => {
   if (!isValidPhone(phone)) { toast(t('badPhone')); $('#coPhone').focus(); return; }
   if (!town && !delGps) { toast(t('needTown')); $('#coTown').focus(); return; }
   if (!addr) { toast(t('needAddress')); $('#coArea').focus(); return; }
+  /* Stock is re-checked right before the order is prepared — the stock
+     may have changed since the customer added items (another customer
+     bought the last pieces, or Mum updated the counts). If any line is
+     now over stock, clamp it to what is left, show the corrected basket
+     and stop — the WhatsApp message must never promise more than the
+     shop has. A line that clamps to zero (sold out since it was added)
+     is dropped from the basket. */
+  let overStock = false;
+  cart.forEach(i => {
+    const p = PRODUCTS.find(x => x.id === i.id);
+    const limit = p ? sizeQty(p, i.size) : null;
+    if (limit != null && i.qty > limit) { i.qty = limit; overStock = true; }
+  });
+  if (overStock) {
+    const kept = cart.filter(i => i.qty > 0);
+    setCart(kept); renderCart();
+    toast(t('noStock'));
+    return;
+  }
   /* The message must NEVER show "Size —": a one-size product shows
      "Size moja", and a sizeless product that is not one-size is left
      out of the message entirely (the cart purge should already have
