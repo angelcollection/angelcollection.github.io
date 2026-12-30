@@ -24,7 +24,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 img{display:block;max-width:100%}
 a{color:var(--burgundy)}
 .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
-header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.66);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);border-bottom:1px solid rgba(201,162,39,.35);border-radius:0 0 22px 22px;box-shadow:0 10px 30px rgba(107,31,42,.08)}
+header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);border-bottom:1px solid rgba(201,162,39,.35);border-radius:0 0 22px 22px;box-shadow:0 12px 32px rgba(107,31,42,.14)}
 .header-in{display:flex;align-items:center;gap:10px;padding:10px 16px;max-width:1100px;margin:0 auto}
 .brand{text-align:left;line-height:1.05;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .brand b{font-family:"Playfair Display",Georgia,serif;font-size:22px;color:var(--burgundy);letter-spacing:.5px;display:block}
@@ -41,9 +41,9 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.66);backdro
 .cart-btn{position:relative;border:1.5px solid var(--glass-brd);background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:9px 12px;font-weight:700}
 .cart-count{position:absolute;top:-7px;right:-7px;background:var(--burgundy);color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px}
 .hero{text-align:center;padding:34px 16px 66px;background:radial-gradient(ellipse at 50% 0%,#F7E8C8 0%,rgba(251,246,238,0) 70%);position:relative;overflow:hidden}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(232,190,90,.7),rgba(232,190,90,0) 70%);animation:breathe 6s ease-in-out infinite;pointer-events:none}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(214,164,32,.8),rgba(214,164,32,0) 70%);animation:breathe 6s ease-in-out infinite;pointer-events:none}
 .hero>*{position:relative}
-@keyframes breathe{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes breathe{0%,100%{opacity:.15}50%{opacity:1}}
 .hero h1{font-size:clamp(30px,7vw,52px);color:var(--burgundy);line-height:1.1;text-shadow:0 1px 0 rgba(255,255,255,.7),0 14px 34px rgba(107,31,42,.20)}
 .hero p{color:var(--muted);margin:10px auto 18px;max-width:520px;font-size:15px;line-height:1.55}
 .hero .cta-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -283,7 +283,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
   </div>
   <div class="trust-row"><span data-i18n="trust1">✓ Malipo ya M-Pesa</span><span data-i18n="trust2">✓ Delivery Dar es Salaam</span><span data-i18n="trust3">✓ Nguo kutoka Uturuki</span></div>
   <a class="tiktok-btn" id="tiktokBtn" href="#" target="_blank" rel="noopener">▶ <span data-i18n="tiktokLive">Tazama LIVE TikTok</span></a>
-  <svg class="hero-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0,52 C240,96 480,12 720,46 C960,80 1200,16 1440,52 L1440,90 L0,90 Z" fill="#FBF6EE"/></svg>
+  <svg class="hero-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="waveGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EFD9A0"/><stop offset="1" stop-color="#F8ECD4"/></linearGradient></defs><path d="M0,52 C240,96 480,12 720,46 C960,80 1200,16 1440,52 L1440,90 L0,90 Z" fill="url(#waveGold)"/></svg>
 </section>
 
 <div class="toolbar"><div class="wrap">
