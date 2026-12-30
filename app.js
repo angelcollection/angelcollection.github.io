@@ -501,7 +501,6 @@ function renderProducts() {
   }
   $('#productCount').textContent = list.length + (lang === 'sw' ? ' bidhaa' : ' products');
   grid.innerHTML = list.map(p => {
-    const selSize = (p._selSize != null ? p._selSize : ((sizeFilter !== 'all' && (p.sizes || []).includes(sizeFilter)) ? sizeFilter : null));
     const s = saleInfo(p);
     const photo = imgFor(p);
     const media = photo ? `<img src="${esc(photo)}" alt="${esc(p.name)}" loading="lazy">`
@@ -513,34 +512,15 @@ function renderProducts() {
       <h3>${esc(p.name)}</h3>
       <p class="card-sizes">${esc(sizeText(p))}</p>
       <p class="card-price">${priceText(p)}</p>
-      ${p.sizes && p.sizes.length ? `<div class="size-pick">${p.sizes.map(s => sizeBtnHTML(p, s, selSize === s)).join('')}</div>` : ''}
-      ${canOrder(p) ? `<button class="add-btn">${t('addCart')}</button>` : `<button class="add-btn" disabled>${isSoldOut(p) ? t('noStock') : t('askShop')}</button>`}
     </div></article>`;
   }).join('');
   $$('.card', grid).forEach(card => {
     const p = PRODUCTS.find(x => x.id === card.dataset.id);
     if (!p) return;
-    card.addEventListener('click', e => {
-      if (e.target.closest('.size-pick button')) {
-        p._selSize = e.target.closest('button').dataset.size;
-        renderProducts(); return;
-      }
-      const ab = e.target.closest('.add-btn');
-      if (ab) {
-        /* The button is disabled for products with no sizes — and a
-           synthetic/automated click can still reach this handler, so
-           check the button itself, not just the product. A size is
-           never guessed: use the size the customer picked, or the size
-           she filtered for — otherwise open the dress so she picks one. */
-        if (!ab.disabled) {
-          const sz = p._selSize != null ? p._selSize : ((sizeFilter !== 'all' && (p.sizes || []).includes(sizeFilter)) ? sizeFilter : null);
-          if (sz == null && !p.oneSize) { openProduct(p); return; }
-          addToCart(p, sz);
-        }
-        return;
-      }
-      openProduct(p);
-    });
+    /* The card is short — photo, name, sizes, price — and tapping it
+       anywhere opens the dress, where she picks a size (with the
+       "zimebaki" counts) and adds it to the basket. */
+    card.addEventListener('click', () => openProduct(p));
     if (window.matchMedia('(hover:hover) and (pointer:fine)').matches) {
       card.addEventListener('pointermove', e => {
         const r = card.getBoundingClientRect();
