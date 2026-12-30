@@ -250,6 +250,31 @@ footer b{color:var(--burgundy)}
 .foot-mark svg{display:block;opacity:.9}
 /* owner page: a full view of its own, not a bottom drawer. */
 #ownerPage{min-height:70vh;padding:8px 0 30px}
+/* Owner statement (PDF): Mum's business statement — a full view of its
+   own, arranged like a proper company document, not a pop-up. */
+.stmt-wrap{max-width:720px;margin:0 auto;padding:16px}
+.stmt-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.stmt-logo{width:56px;height:56px;border-radius:14px}
+.stmt-head h1{font-size:26px;color:var(--burgundy)}
+.stmt-sub{font-weight:800;color:var(--burgundy);font-size:18px}
+.stmt-date{color:var(--muted);font-size:13px}
+.stmt-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.stmt-sum{background:var(--glass);border:1px solid var(--glass-brd);border-radius:16px;padding:10px 12px}
+.stmt-sum b{display:block;color:var(--burgundy);font-size:17px}
+.stmt-sum span{font-size:12px;color:var(--muted)}
+.stmt-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.stmt-item img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#eee}
+.stmt-item .nm{font-weight:700}
+.stmt-item .meta{font-size:13px;color:var(--muted);line-height:1.5}
+.stmt-item .pr{margin-left:auto;font-weight:800;color:var(--burgundy);white-space:nowrap;text-align:right}
+.stmt-foot{color:var(--muted);font-size:12px;text-align:center;margin:16px 0}
+.stmt-actions{margin-top:10px}
+@media print{
+  body *{visibility:hidden}
+  #stmtView,#stmtView *{visibility:visible}
+  #stmtView{position:absolute;left:0;top:0;width:100%;display:block!important}
+  .stmt-actions{display:none!important}
+}
 body.owner-open #shopView,body.owner-open .bottom-nav{display:none}
 body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
 .owner-hero{text-align:center;padding:26px 16px 10px}
@@ -434,6 +459,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <img src="icon-192.png" alt="" class="owner-logo">
       <h1 class="serif">Angel Collection</h1>
       <p class="owner-sub" data-i18n="ownerWelcome">Karibu — hapa ndipo unaposimamia duka lako.</p>
+      <p class="note" id="ownerDate"></p>
       <button class="btn btn-ghost" id="ownerBackBtn">← <span data-i18n="backShop">Rudi dukani</span></button>
     </div>
     <div id="ownerHome">
@@ -451,6 +477,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
         <div class="fin-row"><span data-i18n="finGone">Zimeisha</span><b id="finGone">—</b></div>
         <p class="note" data-i18n="finNote">Hii ni thamani ya bidhaa zilizopo dukani. Pesa uliyopokea iko WhatsApp na M-Pesa — duka halioni malipo.</p>
       </div>
+      <button class="btn btn-burg" id="ownerStmtBtn" style="width:100%;padding:13px;margin-top:4px" data-i18n="stmtOpen">📄 Pakua taarifa ya bidhaa (PDF)</button>
       <h2 class="owner-h" data-i18n="ownerSettingsTitle">Mipangilio</h2>
       <div class="owner-card">
         <div class="field"><label data-i18n="tiktokLabel" for="ownerTiktok">Link ya TikTok LIVE</label><input id="ownerTiktok" inputmode="url" placeholder="https://tiktok.com/@angelcollection_tz"></div>
@@ -498,6 +525,32 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
         <button class="btn btn-burg" id="fmSaveBtn" style="width:100%;padding:13px;margin-bottom:8px" data-i18n="saveProduct">Hifadhi bidhaa ✓</button>
         <button class="btn btn-ghost" id="fmCancelBtn" style="width:100%;padding:12px" data-i18n="cancel">Ghairi</button>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- Owner statement (PDF): Mum's business statement — every product
+     with its photo, price, sizes and stock, plus the totals. She opens
+     it from her owner page, checks it is current, then taps "Pakua PDF"
+     and chooses "Save as PDF" — the PDF downloads to her phone. It is
+     a full view of its own (not a pop-up), and it never leaves the shop. -->
+<section id="stmtView" class="hidden">
+  <div class="wrap stmt-wrap">
+    <div class="stmt-head">
+      <img src="icon-192.png" alt="" class="stmt-logo">
+      <div>
+        <h1 class="serif">Angel Collection</h1>
+        <p class="stmt-sub" data-i18n="stmtTitle">Taarifa ya Bidhaa</p>
+        <p class="stmt-date" id="stmtDate"></p>
+      </div>
+    </div>
+    <div class="stmt-summary" id="stmtSummary"></div>
+    <div id="stmtList"></div>
+    <p class="stmt-foot">Angel Collection • Mikocheni, Dar es Salaam • 0713 626 943 • @angelcollection_tz</p>
+    <div class="stmt-actions">
+      <button class="btn btn-burg" id="stmtPrintBtn" style="width:100%;padding:13px" data-i18n="stmtDownload">📄 Pakua PDF</button>
+      <button class="btn btn-ghost" id="stmtCloseBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="close">Funga</button>
+      <p class="note" data-i18n="stmtPrintHint">Bonyeza "Pakua PDF", kisha chagua "Save as PDF" — PDF itapakuliwa kwenye simu yako.</p>
     </div>
   </div>
 </section>
