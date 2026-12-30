@@ -259,6 +259,14 @@ async function loadProducts() {
    safe, it simply waits for the next check. */
 async function silentProductRefresh() {
   if (document.hidden || !productsLoaded) return;
+  /* A code update (a new shop version) is checked on the same
+     3-minute beat as the products, so an installed app picks up a
+     new build on its own — no close, no reinstall, no tap. Checking
+     is harmless even while a dialog is open; the reload below only
+     happens when it is safe. If a new worker is already waiting,
+     reload now if it is safe. */
+  checkForUpdate();
+  maybeReloadForUpdate();
   if (!updateSafeToReload()) return;
   let data;
   try { data = await fetchProductData(); } catch (e) { return; }
@@ -1869,7 +1877,7 @@ function maybeReloadForUpdate() {
 function checkForUpdate() { if (swReg) swReg.update().catch(() => {}); }
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').then(reg => { swReg = reg; }).catch(() => { /* install still works via browser menu */ });
+    navigator.serviceWorker.register('sw.js').then(reg => { swReg = reg; checkForUpdate(); }).catch(() => { /* install still works via browser menu */ });
   });
   /* A new worker that finished installing takes over (skipWaiting +
      clients.claim in sw.js) and fires controllerchange. The page already
