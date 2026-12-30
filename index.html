@@ -6,6 +6,11 @@
 <title>Angel Collection — Duka la Mtandaoni | Dar es Salaam</title>
 <meta name="description" content="Angel Collection — duka la nguo za kike kutoka Uturuki, Mikocheni, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa, delivery Dar es Salaam.">
 <meta name="theme-color" content="#6B1F2A">
+<meta property="og:title" content="Angel Collection — Duka la Mtandaoni">
+<meta property="og:description" content="Nguo za kike kutoka Uturuki, Mikocheni, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa.">
+<meta property="og:url" content="https://angelcollection.github.io/">
+<meta property="og:image" content="https://angelcollection.github.io/photos/gown-black-ruffle.jpg">
+<meta property="og:type" content="website">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -14,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--ivory:#FBF6EE;--ivory2:#FFFDF8;--burgundy:#6B1F2A;--burgundy2:#8A2A38;--gold:#C9A227;--gold2:#A8842A;--char:#2B2B2B;--muted:#7A6F66;--line:#EADFCB;--green:#1FA855;--wa:#25D366;--shadow:0 10px 30px rgba(107,31,42,.12);--glass:rgba(255,255,255,.66);--glass-brd:rgba(255,255,255,.85);--spring:cubic-bezier(.22,1.25,.36,1)}
+:root{--ivory:#FBF6EE;--ivory2:#FFFDF8;--burgundy:#6B1F2A;--burgundy2:#8A2A38;--gold:#C9A227;--gold2:#A8842A;--char:#2B2B2B;--muted:#7A6F66;--line:#EADFCB;--green:#146C2E;--wa:#146C2E;--shadow:0 10px 30px rgba(107,31,42,.12);--glass:rgba(255,255,255,.66);--glass-brd:rgba(255,255,255,.85);--spring:cubic-bezier(.22,1.25,.36,1)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{font-family:Inter,system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#FDF9F0 0%,#FBF6EE 34%,#F8ECD4 62%,#F9E9E4 100%);color:var(--char);padding-bottom:76px}
@@ -40,6 +45,15 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdro
 .lang-toggle{border:1.5px solid var(--glass-brd);background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:8px 10px;font-weight:700;font-size:13px}
 .cart-btn{position:relative;border:1.5px solid var(--glass-brd);background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:9px 12px;font-weight:700}
 .cart-count{position:absolute;top:-7px;right:-7px;background:var(--burgundy);color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+/* Narrow phones: the header must fit on one line — smaller brand, no
+   sub-label, icon-only install and cart buttons. */
+@media (max-width:520px){
+  .brand b{font-size:17px}
+  .brand span{display:none}
+  .header-in{padding:8px 12px;gap:8px}
+  #installBtn span{display:none}
+  #cartBtn span[data-i18n="cart"]{display:none}
+}
 .hero{text-align:center;padding:34px 16px 66px;background:radial-gradient(ellipse at 50% 0%,#F7E8C8 0%,rgba(251,246,238,0) 70%);position:relative;overflow:hidden}
 .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(214,164,32,.8),rgba(214,164,32,0) 70%);animation:breathe 6s ease-in-out infinite;pointer-events:none}
 .hero>*{position:relative}
@@ -50,10 +64,11 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdro
 .tiktok-btn{display:none;margin:14px auto 0;border:1.5px solid #111;background:#111;color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px}
 .tiktok-btn.show{display:inline-flex}
 .toolbar{position:sticky;top:64px;z-index:40;background:rgba(255,253,248,.78);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);margin:10px 12px 0;padding:12px 4px 8px;border-radius:28px;box-shadow:0 14px 32px rgba(107,31,42,.12)}
-.search{width:100%;border:1.5px solid var(--glass-brd);border-radius:999px;padding:11px 16px;background:rgba(255,255,255,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);outline:none;box-shadow:0 4px 16px rgba(107,31,42,.07)}
+.search{width:100%;border:1.5px solid var(--glass-brd);border-radius:999px;padding:11px 44px 11px 16px;background:rgba(255,255,255,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);outline:none;box-shadow:0 4px 16px rgba(107,31,42,.07)}
+.search-wrap{position:relative}
+.search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;background:var(--ivory);border:1.5px solid var(--line);font-size:14px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .search:focus{border-color:var(--gold)}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:10px 2px 4px}
 .chip{flex:0 0 auto;border:1.5px solid var(--glass-brd);background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;transition:transform .16s var(--spring),background .16s ease}
 .chip:active{transform:scale(.94)}
 .chip.on{background:var(--burgundy);border-color:var(--burgundy);color:#fff}
@@ -84,9 +99,9 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdro
 .card-body h3{font-size:16px;color:var(--burgundy);line-height:1.25}
 .card-sizes{font-size:12.5px;color:var(--muted);margin:6px 0}
 .card-price{font-weight:700;font-size:15px;margin-bottom:10px}
-.card-price .ask{color:var(--gold2);font-size:13.5px}
+.card-price .ask{color:var(--burgundy);font-size:13.5px}
 .size-pick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.size-pick button{border:1.5px solid var(--glass-brd);border-radius:999px;padding:6px 10px;font-size:13px;font-weight:600;background:rgba(255,255,255,.75)}
+.size-pick button{border:1.5px solid var(--glass-brd);border-radius:999px;padding:10px 14px;min-height:44px;min-width:44px;font-size:13px;font-weight:600;background:rgba(255,255,255,.75)}
 .size-pick button.on{background:var(--burgundy);color:#fff;border-color:var(--burgundy)}
 .add-btn{width:100%;background:var(--burgundy);color:#fff;border-radius:999px;padding:11px;font-weight:700;font-size:14px;box-shadow:0 6px 16px rgba(107,31,42,.28);transition:transform .16s var(--spring),box-shadow .16s ease}
 .add-btn:active{transform:scale(.97);box-shadow:0 2px 8px rgba(107,31,42,.22)}
@@ -97,6 +112,7 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdro
 .info h2{color:var(--burgundy);font-size:22px;margin-bottom:10px}
 .info p{line-height:1.7;color:#4A423C;font-size:14.5px}
 .info .phones{font-weight:700;color:var(--burgundy)}
+.info .phones a{color:var(--burgundy);text-decoration:none}
 footer{padding:26px 16px 10px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
 footer b{color:var(--burgundy)}
 .bottom-nav{position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:rgba(255,253,248,.75);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.8);border-radius:999px;box-shadow:0 12px 32px rgba(107,31,42,.18);display:flex;justify-content:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
@@ -287,7 +303,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
 </section>
 
 <div class="toolbar"><div class="wrap">
-  <input class="search" id="searchInput" data-i18n-ph="searchPh" placeholder="Tafuta gauni au nguo…">
+  <div class="search-wrap"><input class="search" id="searchInput" data-i18n-ph="searchPh" placeholder="Tafuta gauni au nguo…"><button type="button" id="searchClear" class="search-clear hidden" data-i18n-aria="clearSearch" aria-label="Futa utafutaji">✕</button></div>
   <div class="chips" id="catChips"></div>
   <div class="chips" id="sizeChips"></div>
 </div></div>
@@ -295,12 +311,12 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
 <main class="wrap">
   <div class="section-head"><h2 data-i18n="ourProducts">Bidhaa zetu</h2><span id="productCount"></span></div>
   <div class="grid" id="productGrid"></div>
-  <div class="empty hidden" id="emptyCat"><b data-i18n="emptyTitle">Bado hakuna bidhaa hapa</b><span data-i18n="emptySub">Bidhaa mpya zinakuja — rudi tena hivi karibuni.</span></div>
+  <div class="empty hidden" id="emptyCat"><b data-i18n="emptyTitle">Inapakia bidhaa…</b><span data-i18n="emptySub"></span></div>
 
   <section class="info">
     <h2 data-i18n="aboutTitle">Kuhusu duka</h2>
     <p><span data-i18n="aboutText">Angel Collection ni duka la nguo za kike kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Dar es Salaam na maeneo ya jirani — ukiwa nje ya Dar es Salaam, uliza WhatsApp.</span></p>
-    <p style="margin-top:10px"><span data-i18n="callUs">Tupigie:</span> <span class="phones">0713 626 943 • 0757 307 603</span></p>
+    <p style="margin-top:10px"><span data-i18n="callUs">Tupigie:</span> <span class="phones"><a href="tel:+255713626943">0713 626 943</a> • <a href="tel:+255757307603">0757 307 603</a></span></p>
     <p>Instagram: <a href="https://instagram.com/angelcollection_tz" target="_blank" rel="noopener"><b>@angelcollection_tz</b></a></p>
   </section>
 </main>
@@ -320,8 +336,8 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
 
 <div class="overlay" id="overlay"></div>
 
-<div class="drawer" id="cartDrawer" role="dialog" aria-label="Kikapu">
-  <button class="drawer-close" data-close>✕</button>
+<div class="drawer" id="cartDrawer" role="dialog" aria-modal="true" tabindex="-1" aria-label="Kikapu">
+  <button class="drawer-close" data-close data-i18n-aria="close" aria-label="Funga">✕</button>
   <h2 data-i18n="myCart">Kikapu changu</h2>
   <p class="sub" data-i18n="cartSub">Bidhaa zako zimehifadhiwa hapa. Oda inatumwa kwa WhatsApp, Angel Collection inajibu na jumla (gauni + delivery), halafu unalipa kwa M-Pesa.</p>
   <div id="cartItems"></div>
@@ -333,10 +349,10 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
     <div class="total-row grand" id="cartGrandRow"><span data-i18n="tGrand">Jumla ya kulipa</span><span id="cartGrandTotal">—</span></div>
     <div class="note" id="priceNote"></div>
     <h3 style="color:var(--burgundy);margin:14px 0 10px" data-i18n="yourDetails">Taarifa zako</h3>
-    <div class="field"><label data-i18n="fName">Jina lako</label><input id="coName" autocomplete="name"></div>
-    <div class="field"><label data-i18n="fPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><label data-i18n="fTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><button type="button" class="btn btn-ghost gps-btn" id="findDelBtn">🔍 <span data-i18n="findDelivery">Tafuta delivery</span></button><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div>
-    <div class="field"><label data-i18n="fArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
+    <div class="field"><label data-i18n="fName" for="coName">Jina lako</label><input id="coName" autocomplete="name"></div>
+    <div class="field"><label data-i18n="fPhone" for="coPhone">Namba ya simu (WhatsApp)</label><input id="coPhone" inputmode="tel" autocomplete="tel"></div>
+    <div class="field"><label data-i18n="fTown" for="coTown">Mji / eneo lako</label><input id="coTown" list="townList" data-i18n-ph="fTownPh" placeholder="Mf. Dar es Salaam, Arusha, Mwanza…" autocomplete="off"><datalist id="townList"></datalist><div class="del-status" id="delStatus"></div><button type="button" class="btn btn-ghost gps-btn" id="findDelBtn">🔍 <span data-i18n="findDelivery">Tafuta delivery</span></button><button type="button" class="btn btn-ghost gps-btn" id="gpsBtn">📍 <span data-i18n="useLocation">Tumia eneo langu</span></button></div>
+    <div class="field"><label data-i18n="fArea" for="coArea">Anwani kamili ya delivery</label><textarea id="coArea" rows="2" data-i18n-ph="fAreaPh" placeholder="Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…"></textarea></div>
     <div id="mpesaStep" class="mpesa-box">
       <h3 data-i18n="payMpesa">Lipa kwa M-Pesa</h3>
       <p style="font-size:13.5px;color:var(--muted)" data-i18n="payIntro">Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.</p>
@@ -355,13 +371,14 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <p style="font-size:13.5px;color:var(--muted)" data-i18n="mpesaScan">Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.</p>
       <img id="mpesaQrImg" alt="M-Pesa QR">
       <div class="mpesa-num">50612917</div>
+      <button class="btn btn-ghost" id="copyMpesaBtn" type="button" style="padding:9px 14px;margin:8px auto 0">📋 <span data-i18n="copyNumber">Nakili namba</span></button>
       <div class="mpesa-name">ANGEL COLLECTION MIKOCHENI</div>
       <p style="font-size:13px;color:var(--muted)" data-i18n="mpesaNote">Lipa kutoka mitandao yote na benki — si Vodacom tu.</p>
       <button class="btn btn-ghost" id="backShopBtn" style="width:100%;padding:12px;margin-top:8px" data-i18n="backShop">Rudi dukani</button>
     </div>
     <p class="del-status" id="formHint"></p>
     <button class="btn btn-wa" id="waOrderBtn" disabled style="width:100%;padding:14px;font-size:16px">💬 <span data-i18n="sendWa">Tuma oda kwa WhatsApp</span></button>
-    <p style="text-align:center;font-size:13px;color:var(--muted);margin:12px 0 0" data-i18n="contactLine">Msaada? Tupigie 0713 626 943 • 0757 307 603 • @angelcollection_tz</p>
+    <p style="text-align:center;font-size:13px;color:var(--muted);margin:12px 0 0"><span data-i18n="contactLineLabel">Msaada? Tupigie</span> <a href="tel:+255713626943">0713 626 943</a> • <a href="tel:+255757307603">0757 307 603</a> • @angelcollection_tz</p>
     <div id="confirmSend" class="confirm-send hidden">
       <p class="confirm-q" data-i18n="confirmSendQ">Umetuma oda hii kwa WhatsApp?</p>
       <div class="confirm-btns">
@@ -371,16 +388,16 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
     </div>
     <div id="paidStep" class="hidden" style="margin-top:16px">
       <h3 style="color:var(--burgundy);margin-bottom:10px" data-i18n="paidTitle">Umelipa? Thibitisha hapa</h3>
-      <div class="field"><label data-i18n="txnCode">Namba ya muamala (M-Pesa)</label><input id="txnCode" autocomplete="off" placeholder="Mf. QJ7X8Y9Z0A"></div>
-      <div class="field"><label data-i18n="amountPaid">Kiasi ulicholipa (TZS)</label><input id="paidAmount" inputmode="numeric" placeholder="Mf. 529600"></div>
+      <div class="field"><label data-i18n="txnCode" for="txnCode">Namba ya muamala (M-Pesa)</label><input id="txnCode" autocomplete="off" placeholder="Mf. QJ7X8Y9Z0A"></div>
+      <div class="field"><label data-i18n="amountPaid" for="paidAmount">Kiasi ulicholipa (TZS)</label><input id="paidAmount" inputmode="numeric" placeholder="Mf. 529600"></div>
       <button class="btn btn-burg" id="paidBtn" style="width:100%;padding:13px">✓ <span data-i18n="iPaid">Nimelipa — Thibitisha WhatsApp</span></button>
     </div>
   </div>
 </div>
 
-<div class="drawer" id="productModal" role="dialog" aria-label="Bidhaa">
-  <button class="drawer-close" data-close>✕</button>
-  <div class="pmodal-img"><img id="pmImg" alt=""><span id="pmGalCount" class="gal-count hidden"></span><button type="button" id="pmGalPrev" class="gal-arrow gal-prev hidden" aria-label="‹">‹</button><button type="button" id="pmGalNext" class="gal-arrow gal-next hidden" aria-label="›">›</button><div id="pmGalDots" class="gal-dots hidden"></div></div>
+<div class="drawer" id="productModal" role="dialog" aria-modal="true" tabindex="-1" aria-label="Bidhaa">
+  <button class="drawer-close" data-close data-i18n-aria="close" aria-label="Funga">✕</button>
+  <div class="pmodal-img"><img id="pmImg" alt=""><span id="pmGalCount" class="gal-count hidden"></span><button type="button" id="pmGalPrev" class="gal-arrow gal-prev hidden" data-i18n-aria="galPrev" aria-label="Picha iliyotangulia">‹</button><button type="button" id="pmGalNext" class="gal-arrow gal-next hidden" data-i18n-aria="galNext" aria-label="Picha inayofuata">›</button><div id="pmGalDots" class="gal-dots hidden"></div></div>
   <div class="pmodal-body">
     <h2 id="pmName"></h2>
     <p class="card-sizes" id="pmSizes"></p>
@@ -394,8 +411,8 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
   </div>
 </div>
 
-<div class="drawer" id="lockDrawer" role="dialog" aria-label="Mwenye duka">
-  <button class="drawer-close" data-close>✕</button>
+<div class="drawer" id="lockDrawer" role="dialog" aria-modal="true" tabindex="-1" aria-label="Mwenye duka">
+  <button class="drawer-close" data-close data-i18n-aria="close" aria-label="Funga">✕</button>
   <div class="lock">
     <h2 id="lockTitle">Mwenye duka</h2>
     <p class="sub" id="lockSub">Weka PIN yako ya tarakimu 6</p>
@@ -424,7 +441,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <div id="ownerDelConfirm" class="own-del-confirm hidden"></div>
       <h2 class="owner-h" data-i18n="ownerSettingsTitle">Mipangilio</h2>
       <div class="owner-card">
-        <div class="field"><label data-i18n="tiktokLabel">Link ya TikTok LIVE</label><input id="ownerTiktok" inputmode="url" placeholder="https://tiktok.com/@angelcollection_tz"></div>
+        <div class="field"><label data-i18n="tiktokLabel" for="ownerTiktok">Link ya TikTok LIVE</label><input id="ownerTiktok" inputmode="url" placeholder="https://tiktok.com/@angelcollection_tz"></div>
         <button class="btn btn-burg" id="ownerTiktokSave" data-i18n="save">Hifadhi</button>
         <p class="note" data-i18n="tiktokHelp">Wateja wakibonyeza "Tazama LIVE TikTok" dukani, wanaenda kwenye live yako.</p>
       </div>
@@ -441,26 +458,26 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <h2 class="owner-h" id="ownerFormTitle">Ongeza bidhaa</h2>
       <div class="form-steps"><span id="fmS1" class="on" data-i18n="wizStep1">1. Picha</span><span id="fmS2" data-i18n="wizStep2">2. Jina na bei</span><span id="fmS3" data-i18n="wizStep3">3. Maliza</span></div>
       <div id="fmStep1">
-        <div class="field"><label data-i18n="wizPick">Chagua picha za bidhaa (hadi 5)</label><input type="file" id="fmPhotoFile" accept="image/*" multiple></div>
+        <div class="field"><label data-i18n="wizPick" for="fmPhotoFile">Chagua picha za bidhaa (hadi 5)</label><input type="file" id="fmPhotoFile" accept="image/*" multiple></div>
         <div id="fmPhotoThumbs" class="fm-thumbs"></div>
         <p class="note" id="fmPhotoNote"></p>
-        <div class="field"><label data-i18n="wizPickVideo">Chagua video (hiari, hadi dakika 2)</label><input type="file" id="fmVideoFile" accept="video/mp4,video/webm,video/quicktime"></div>
+        <div class="field"><label data-i18n="wizPickVideo" for="fmVideoFile">Chagua video (hiari, hadi dakika 2)</label><input type="file" id="fmVideoFile" accept="video/mp4,video/webm,video/quicktime"></div>
         <video class="form-photo-preview hidden" id="fmVideoPreview" controls muted playsinline></video>
         <p class="note" id="fmVideoNote"></p>
         <button type="button" class="btn btn-burg" id="fmTo2" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
         <button class="btn btn-ghost" type="button" data-wiz-cancel style="width:100%;padding:12px;margin-top:8px" data-i18n="cancel">Ghairi</button>
       </div>
       <div id="fmStep2" class="hidden">
-        <div class="field"><label data-i18n="wizName">Jina la bidhaa *</label><input id="fmName" placeholder="Mf. Gauni jeupe la harusi"></div>
-        <div class="field"><label data-i18n="wizPrice">Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"</label><input id="fmPrice" inputmode="numeric" placeholder="Mf. 250000"></div>
+        <div class="field"><label data-i18n="wizName" for="fmName">Jina la bidhaa *</label><input id="fmName" placeholder="Mf. Gauni jeupe la harusi"></div>
+        <div class="field"><label data-i18n="wizPrice" for="fmPrice">Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"</label><input id="fmPrice" inputmode="numeric" placeholder="Mf. 250000"></div>
         <p style="font-size:13px;color:var(--muted);margin-bottom:12px" data-i18n="wizOptional">Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.</p>
-        <div class="field"><label data-i18n="wizCat">Aina</label><input id="fmCat" list="fmCatList" placeholder="Mf. Wanawake, Viatu, Mikanda, Mifuko…"><datalist id="fmCatList"></datalist></div>
-        <div class="field"><label data-i18n="wizSizes">Size (mf. 44,46,48 au S,M,L)</label><input id="fmSizes" placeholder="44,46,48 au S,M,L"></div>
-        <label class="check"><input type="checkbox" id="fmOneSize"> <span data-i18n="oneSizeCheck">Hakuna size — one size</span></label>
+        <div class="field"><label data-i18n="wizCat" for="fmCat">Aina</label><input id="fmCat" list="fmCatList" placeholder="Mf. Wanawake, Viatu, Mikanda, Mifuko…"><datalist id="fmCatList"></datalist></div>
+        <div class="field"><label data-i18n="wizSizes" for="fmSizes">Size (mf. 44,46,48 au S,M,L)</label><input id="fmSizes" placeholder="44,46,48 au S,M,L"></div>
+        <label class="check" for="fmSale"><input type="checkbox" id="fmOneSize"> <span data-i18n="oneSizeCheck">Hakuna size — one size</span></label>
         <div class="field"><label data-i18n="wizSale">Bei ya punguzo (TZS) — hiari</label><input id="fmSale" inputmode="numeric" placeholder=""></div>
-        <div class="field"><label data-i18n="wizDesc">Maelezo mafupi — hiari</label><textarea id="fmDesc" rows="2"></textarea></div>
-        <div class="field"><label data-i18n="wizVideo">Link ya video — hiari</label><input id="fmVideo" inputmode="url" placeholder="https://…"></div>
-        <div class="field"><label data-i18n="wizStock">Idadi iliyopo (hiari)</label><input id="fmStock" inputmode="numeric" placeholder=""></div>
+        <div class="field"><label data-i18n="wizDesc" for="fmDesc">Maelezo mafupi — hiari</label><textarea id="fmDesc" rows="2"></textarea></div>
+        <div class="field"><label data-i18n="wizVideo" for="fmVideo">Link ya video — hiari</label><input id="fmVideo" inputmode="url" placeholder="https://…"></div>
+        <div class="field"><label data-i18n="wizStock" for="fmStock">Idadi iliyopo (hiari)</label><input id="fmStock" inputmode="numeric" placeholder=""></div>
         <button type="button" class="btn btn-burg" id="fmTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
         <button class="btn btn-ghost" type="button" data-wiz-cancel style="width:100%;padding:12px;margin-top:8px" data-i18n="cancel">Ghairi</button>
       </div>
@@ -473,14 +490,14 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
   </div>
 </section>
 
-<div class="drawer" id="accountDrawer" role="dialog" aria-label="Akaunti">
-  <button class="drawer-close" data-close>✕</button>
+<div class="drawer" id="accountDrawer" role="dialog" aria-modal="true" tabindex="-1" aria-label="Akaunti">
+  <button class="drawer-close" data-close data-i18n-aria="close" aria-label="Funga">✕</button>
   <h2 data-i18n="accountTitle">Akaunti yangu</h2>
   <p class="sub" data-i18n="accountSub">Weka akaunti ili kikapu chako kihifadhiwe — au endelea kama mgeni.</p>
   <div id="acctLoggedOut">
-    <div class="field"><label data-i18n="fName">Jina lako</label><input id="acName" autocomplete="name"></div>
-    <div class="field"><label data-i18n="fPhone">Namba ya simu</label><input id="acPhone" inputmode="tel" autocomplete="tel"></div>
-    <div class="field"><label data-i18n="acctPin">PIN (tarakimu 4)</label><input id="acPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    <div class="field"><label data-i18n="fName" for="acName">Jina lako</label><input id="acName" autocomplete="name"></div>
+    <div class="field"><label data-i18n="fPhone" for="acPhone">Namba ya simu</label><input id="acPhone" inputmode="tel" autocomplete="tel"></div>
+    <div class="field"><label data-i18n="acctPin" for="acPin">PIN (tarakimu 4)</label><input id="acPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
     <button class="btn btn-burg" id="acSaveBtn" style="width:100%;padding:13px" data-i18n="loginSignup">Ingia / Jiandikishe</button>
     <p class="note" data-i18n="acctNote">Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.</p>
   </div>
@@ -492,8 +509,8 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
   </div>
 </div>
 
-<div class="drawer" id="installDrawer" role="dialog" aria-label="Weka app">
-  <button class="drawer-close" data-close>✕</button>
+<div class="drawer" id="installDrawer" role="dialog" aria-modal="true" tabindex="-1" aria-label="Weka app">
+  <button class="drawer-close" data-close data-i18n-aria="close" aria-label="Funga">✕</button>
   <h2 data-i18n="installTitle">Weka app kwenye simu yako</h2>
   <div class="install-steps" id="installSteps"></div>
 </div>
