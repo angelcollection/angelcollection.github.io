@@ -202,17 +202,28 @@ function parseSheetProducts(rows) {
     };
   });
 }
-async function loadProducts() {
-  let fromSheet = false;
+/* Fingerprint of a product list: every field the shop shows or uses.
+   Compared after each background fetch — the grid only re-renders when
+   something actually changed, so a quiet check never disturbs the page. */
+let lastProductsSig = '';
+function productsSig(list) {
+  return JSON.stringify((list || []).map(p => [p.id, p.name, p.category, p.price, p.salePrice, p.discountPct, (p.sizes || []).join(','), p.stock, p.isNew, p.oneSize, p.image, p.photoUrl, (p.photos || []).join('|'), p.videoUrl, p.desc, p.descEn, p.sizeNote]));
+}
+/* Fetch the newest product data (Sheet first, products.json fallback —
+   the same source as the first load) without touching the page. Returns
+   { products, settings } or null when nothing usable came back. */
+async function fetchProductData() {
+  let fromSheet = false, list = null, settings = null;
   try {
-    const list = parseSheetProducts(gvizRows(await fetchGviz(GVIZ_PRODUCTS)));
-    if (list.length) { PRODUCTS = list.map(normalizeProduct); fromSheet = true; }
+    const l = parseSheetProducts(gvizRows(await fetchGviz(GVIZ_PRODUCTS)));
+    if (l.length) { list = l.map(normalizeProduct); fromSheet = true; }
     try {
       const srows = gvizRows(await fetchGviz(GVIZ_SETTINGS));
+      settings = {};
       srows.forEach(r => {
       const k = String(r['key'] || '').trim();
-      if (k === 'tiktokUrl' && r['value']) SETTINGS.tiktokUrl = String(r['value']).trim();
-      if (k === 'uploadUrl' && r['value']) SETTINGS.uploadUrl = String(r['value']).trim();
+      if (k === 'tiktokUrl' && r['value']) settings.tiktokUrl = String(r['value']).trim();
+      if (k === 'uploadUrl' && r['value']) settings.uploadUrl = String(r['value']).trim();
     });
     } catch (e) { /* settings tab optional */ }
   } catch (e) { /* Sheet unreadable: fall back to products.json */ }
@@ -220,9 +231,18 @@ async function loadProducts() {
     try {
       const res = await fetch('products.json', { cache: 'no-store' });
       const data = await res.json();
-      if (data.settings) SETTINGS = Object.assign(SETTINGS, data.settings);
-      if (Array.isArray(data.products)) PRODUCTS = data.products.map(normalizeProduct);
+      if (data.settings) settings = Object.assign(settings || {}, data.settings);
+      if (Array.isArray(data.products)) { list = data.products.map(normalizeProduct); fromSheet = true; }
     } catch (e) { /* offline / file open: grid stays empty */ }
+  }
+  return fromSheet ? { products: list, settings: settings } : null;
+}
+async function loadProducts() {
+  const data = await fetchProductData();
+  if (data) {
+    PRODUCTS = data.products;
+    if (data.settings) SETTINGS = Object.assign(SETTINGS, data.settings);
+    lastProductsSig = productsSig(PRODUCTS);
   }
   productsLoaded = true;
   purgeUnorderableCart();
@@ -232,6 +252,37 @@ async function loadProducts() {
   renderOwnerList();
   loadDeliverySettings();
 }
+/* Silent background refresh: every few minutes, re-read the products
+   and refresh the grid only if something actually changed. Nothing
+   visible happens otherwise — no toast, no banner, no reload. It only
+   runs when it is safe — the same gate as a safe reload (no drawer,
+   modal or form open, no field focused, owner page not open) — checked
+   once before the fetch and again after it, so nobody who opened a
+   dialog or started typing mid-fetch gets interrupted. If it is not
+   safe, it simply waits for the next check. */
+async function silentProductRefresh() {
+  if (document.hidden || !productsLoaded) return;
+  if (!updateSafeToReload()) return;
+  let data;
+  try { data = await fetchProductData(); } catch (e) { return; }
+  if (!data || !data.products) return;
+  const sig = productsSig(data.products);
+  if (sig === lastProductsSig) return;
+  if (!updateSafeToReload()) return;
+  const oldSel = new Map(PRODUCTS.map(p => [p.id, p._selSize]));
+  PRODUCTS = data.products;
+  PRODUCTS.forEach(p => { const s = oldSel.get(p.id); if (s != null && (p.sizes || []).includes(s)) p._selSize = s; });
+  if (data.settings) SETTINGS = Object.assign(SETTINGS, data.settings);
+  lastProductsSig = sig;
+  purgeUnorderableCart();
+  applyTikTok();
+  renderChips();
+  renderProducts();
+  renderOwnerList();
+  loadDeliverySettings();
+}
+setInterval(silentProductRefresh, 3 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) silentProductRefresh(); });
 function applyTikTok() {
   const s = effSettings();
   const btn = $('#tiktokBtn');
