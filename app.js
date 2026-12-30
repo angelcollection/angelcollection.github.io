@@ -756,6 +756,7 @@ function addToCart(p, size) {
 function renderCart() {
   const cart = getCart();
   const box = $('#cartItems');
+  const cc = $('#cartClearConfirm'); if (cc) cc.classList.add('hidden');
   $('#cartEmpty').classList.toggle('hidden', cart.length > 0);
   $('#cartFooter').classList.toggle('hidden', cart.length === 0);
   const qi = $('#mpesaQrImg');
@@ -796,7 +797,19 @@ function renderCart() {
   validateOrderForm();
   updateConfirmSend();
 }
-$('#clearCartBtn').addEventListener('click', () => { if (!getCart().length) return; if (!window.confirm(t('confirmClearCart'))) return; setCart([]); renderCart(); toast(t('cartCleared')); });
+/* Clear the whole basket — with an inline confirm (not window.confirm:
+   the native popup does not reliably show on phones, and it left the
+   basket stuck at 5 in a live test). Tapping "Futa kikapu" shows the
+   question inside the basket; "Ndiyo, futa" empties it. */
+$('#clearCartBtn').addEventListener('click', () => {
+  if (!getCart().length) return;
+  const box = $('#cartClearConfirm');
+  box.innerHTML = `<b>${esc(t('confirmClearCart'))}</b><div class="row"><button type="button" class="btn btn-burg" id="clearYes">${t('yesDelete')}</button><button type="button" class="btn btn-ghost" id="clearNo">${t('cancel')}</button></div>`;
+  box.classList.remove('hidden');
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#clearYes').addEventListener('click', () => { setCart([]); renderCart(); box.classList.add('hidden'); toast(t('cartCleared')); });
+  $('#clearNo').addEventListener('click', () => box.classList.add('hidden'));
+});
 $('#cartBtn').addEventListener('click', () => { renderCart(); openDrawer($('#cartDrawer')); });
 $('#navCart').addEventListener('click', () => { renderCart(); openDrawer($('#cartDrawer')); });
 
