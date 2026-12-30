@@ -9,7 +9,7 @@
    max-age=600, which kept serving a stale copy for 10 minutes after a
    deploy even though the worker is network-first). The worker still
    keeps its own copy for the offline fallback. */
-const CACHE = 'angel-collection-v17';
+const CACHE = 'angel-collection-v18';
 const SHELL = ['index.html', 'app.js', 'products.json', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 self.addEventListener('install', e => {
   /* Cache each shell file on its own, so one file being briefly

@@ -274,8 +274,25 @@ let lastProductsSig = '';
 function productsSig(list) {
   return JSON.stringify((list || []).map(p => [p.id, p.name, p.category, p.price, p.salePrice, p.discountPct, (p.sizes || []).join(','), p.stock, fmtSizeStock(p.sizeStock), p.isNew, p.oneSize, p.image, p.photoUrl, (p.photos || []).join('|'), p.videoUrl, p.desc, p.descEn, p.sizeNote]));
 }
-/* Fetch the newest product data (Sheet first, products.json fallback —
-   the same source as the first load) without touching the page. Returns
+/* The last good product data this phone saw, saved so the shop still
+   works offline with FRESH products — not just the old products.json
+   snapshot from when the shop was built. Every successful Sheet fetch
+   refreshes it; offline, the shop reads it back instead of the stale
+   snapshot. */
+const LS_PRODUCTS = 'ac_products_cache';
+function saveProductsCache(list, settings) {
+  try { localStorage.setItem(LS_PRODUCTS, JSON.stringify({ t: Date.now(), products: list, settings: settings || null })); } catch (e) { /* storage full */ }
+}
+function readProductsCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(LS_PRODUCTS) || 'null');
+    if (c && Array.isArray(c.products) && c.products.length) return c;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+/* Fetch the newest product data (Sheet first, this phone's last good
+   copy second, products.json fallback last — the same source as the
+   first load) without touching the page. Returns
    { products, settings } or null when nothing usable came back. */
 async function fetchProductData() {
   let fromSheet = false, list = null, settings = null;
@@ -291,7 +308,21 @@ async function fetchProductData() {
       if (k === 'uploadUrl' && r['value']) settings.uploadUrl = String(r['value']).trim();
     });
     } catch (e) { /* settings tab optional */ }
-  } catch (e) { /* Sheet unreadable: fall back to products.json */ }
+  } catch (e) { /* Sheet unreadable: fall back to the phone's last good copy */ }
+  if (fromSheet) {
+    /* Online and fresh — save it so this phone can use it offline. */
+    saveProductsCache(list, settings);
+  }
+  if (!fromSheet) {
+    /* Offline (or the Sheet is down): use the last good copy this
+       phone saved — it is fresher than the built-in snapshot. */
+    const cached = readProductsCache();
+    if (cached) {
+      list = cached.products.map(normalizeProduct);
+      if (cached.settings) settings = Object.assign(settings || {}, cached.settings);
+      fromSheet = true;
+    }
+  }
   if (!fromSheet) {
     try {
       const res = await fetch('products.json', { cache: 'no-store' });
@@ -328,7 +359,7 @@ async function loadProducts() {
 async function silentProductRefresh() {
   if (document.hidden || !productsLoaded) return;
   /* A code update (a new shop version) is checked on the same
-     3-minute beat as the products, so an installed app picks up a
+     30-second beat as the products, so an installed app picks up a
      new build on its own — no close, no reinstall, no tap. Checking
      is harmless even while a dialog is open; the reload below only
      happens when it is safe. If a new worker is already waiting,
@@ -354,7 +385,7 @@ async function silentProductRefresh() {
   renderOwnerList();
   loadDeliverySettings();
 }
-setInterval(silentProductRefresh, 3 * 60 * 1000);
+setInterval(silentProductRefresh, 30 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) silentProductRefresh(); });
 function applyTikTok() {
   const s = effSettings();
