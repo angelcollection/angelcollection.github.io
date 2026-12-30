@@ -1359,14 +1359,12 @@ document.addEventListener('click', e => {
   const now = Date.now();
   if (now - lastBrandPointer > 1200 && now - lastBrandPointerUp > 700) brandTap();
 }, true);
-/* The footer angel mark: a small decorative gold wing, no text, no
-   label — customers see a decoration. One tap opens the PIN lock.
-   This is the main door now; the 5-tap on the shop name is the backup. */
-document.addEventListener('click', e => {
-  if (e.target && e.target.closest && e.target.closest('#angelMark')) {
-    openLock();
-  }
-}, true);
+/* The footer angel mark is now decoration only — it opens nothing.
+   A single tap on it used to open the PIN lock, and because the mark
+   sits in a full-width footer strip, a customer scrolling past could
+   open the lock just by brushing near it. The ONLY door now is the
+   secret 5-tap on the shop name (above) — nothing visible to find,
+   nothing to open by accident. */
 /* WebAuthn fingerprint / face (device-local; PIN is always the fallback) */
 function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function unb64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; }
