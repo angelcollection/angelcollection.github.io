@@ -792,9 +792,9 @@ function renderCart() {
     const c = getCart(); const i = c[Number(b.dataset.idx)]; if (!i) return;
     /* The + button must respect the same per-size stock limit as
        addToCart — without this, a customer could press + past the
-       stock (ChatGPT found 4 in the basket when only 2 existed for
-       size 48). A blank stock cell means "no limit set", exactly as
-       in addToCart. */
+       stock (e.g. 4 in the basket when only 2 exist for size 48).
+       A blank stock cell means "no limit set", exactly as in
+       addToCart. */
     if (b.dataset.act === 'inc') {
       const p = PRODUCTS.find(x => x.id === i.id);
       const limit = p ? sizeQty(p, i.size) : null;
