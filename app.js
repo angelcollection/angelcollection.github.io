@@ -22,11 +22,14 @@
    CUSTOMER ACCOUNTS are device-local (no server): an account and its
    orders live on that phone only. Orders sent on WhatsApp are recorded
    in "Oda zangu". No phone verification exists or is claimed.
-   OWNER AREA: tap the shop name 5x (any human speed, within 30 seconds)
-   -> 6-digit PIN (hashed, device-local), fingerprint via WebAuthn where
-   supported, 5 wrong tries = 15-min lockout. The secret-word reset box is
-   unlabeled on purpose; only its SHA-256 hash is stored here — the word
-   itself is never written in this file.
+   OWNER AREA: tap the gold wing in the footer (or the shop name 5x)
+   -> 6-digit PIN, fingerprint via WebAuthn where supported, 5 wrong
+   tries = 15-min lockout. The PIN is the only thing mum ever types —
+   no start code, no secret word, no Google, no email. Collin sets the
+   PIN (its hash lives in the backend's Script Properties, never in the
+   shop). The shop sends the PIN's hash to the server, which checks it
+   and gives her phone a session (30 days). The PIN itself never leaves
+   her phone and is never stored there.
    ADD PRODUCT wizard: up to 5 photos + name + price only (rest optional,
    with defaults). The first photo is the cover in the shop grid; the
    others are extra angles in the product view. The wizard posts to the
@@ -43,20 +46,13 @@ const SHEET_URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit'
 const GVIZ_PRODUCTS = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&headers=1&sheet=Products';
 const GVIZ_SETTINGS = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&headers=1&sheet=Settings';
 const GVIZ_DELIVERY = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&headers=1&sheet=Delivery';
-const SECRET_WORD_HASH = '5c3a0e12da8dc9c702f30cf24c20165512a4c1851081e0d814535a31e1c9a8e6';
-/* First-time setup code + Collin's reset code, SHA-256 hashes only —
-   the codes themselves are never in the shop, the guide or the code.
-   The start code gates the very first PIN setup; the reset code clears
-   the PIN the same way the secret word does. */
-const START_CODE_HASH = '8eeec9438364aea554bed87fa07be97457049e1f569a76ed64fb7fcc9e9117d5';
-const RESET_CODE_HASH = '64b6798796b49d21cdfb7e478fbfa41d863e0a3e163ede27ae4944c4eaea0487';
 /* Upload backend (Apps Script web app, Code.gs in this project). The
-   shop reads its URL from the Sheet's Settings tab ("uploadUrl") — the
-   key here only has to match Code.gs. It is a spam deterrent, not real
-   security: the real gate is the PIN lock, and the script only ever
+   shop reads its URL from the Sheet's Settings tab ("uploadUrl").
+   There is NO shared key anywhere — the server checks the owner's PIN
+   (its hash, in Script Properties) and mints a session; every save /
+   delete / setting change must send that session. The script only ever
    touches this spreadsheet and the photos folder. */
-const BACKEND_KEY = 'ac-7DPqpzHvUsQZ';
-const LS = { lang: 'ac_lang', cart: 'ac_cart_', account: 'ac_account', pin: 'ac_owner_pin', cred: 'ac_owner_cred', lock: 'ac_owner_lock', accts: 'ac_accounts', session: 'ac_session' };
+const LS = { lang: 'ac_lang', cart: 'ac_cart_', account: 'ac_account', cred: 'ac_owner_cred', lock: 'ac_owner_lock', accts: 'ac_accounts', session: 'ac_session', ownerSession: 'ac_owner_session' };
 /* Shop point: Rose Garden Road, Mikocheni — the road's mapped point in
    Mikocheni (OpenStreetMap/Nominatim, Dec 2026). The business centre
    itself is not mapped by name, so the road point is the start of every
@@ -77,10 +73,10 @@ let DELIVERY = JSON.parse(JSON.stringify(DEFAULT_DELIVERY));
 const STRINGS = {
 sw: { install: 'Weka app', cart: 'Kikapu', heroTitle: 'Vaa kama malkia', heroSub: 'Nguo za kike kutoka Uturuki, Dar es Salaam. Nunua mtandaoni, lipa kwa M-Pesa — nguo za kiume, watoto na viatu zinakuja.', shopNow: 'Anza kununua ↓', tiktokLive: 'Tazama LIVE TikTok', searchPh: 'Tafuta gauni au nguo…', emptyTitle: 'Bado hakuna bidhaa hapa', emptySub: 'Bidhaa mpya zinakuja — rudi tena hivi karibuni.', aboutTitle: 'Kuhusu duka', aboutText: 'Angel Collection ni duka la nguo za kike kutoka Uturuki. Tunapatikana Mikocheni kwa Nyerere na Mwenge TRA, Dar es Salaam. Tunatuma delivery Dar es Salaam na maeneo ya jirani — ukiwa nje ya Dar es Salaam, uliza WhatsApp.', callUs: 'Tupigie:', footerNote: 'Nunua mtandaoni • Lipa kwa M-Pesa • Delivery Dar es Salaam', shop: '🛍️ Duka', myCart: 'Kikapu changu', cartSub: 'Bidhaa zako zimehifadhiwa hapa. Andika eneo lako — delivery inaonekana hapa yenyewe. Oda inatumwa kwa WhatsApp, halafu unalipa kwa M-Pesa.', cartEmptyTitle: 'Kikapu chako kiko wazi', cartEmptySub: 'Chagua bidhaa unayopenda na uweke kikapuni.', total: 'Jumla', yourDetails: 'Taarifa zako', fName: 'Jina lako', fPhone: 'Namba ya simu (WhatsApp)', fTown: 'Mji / eneo lako', fTownPh: 'Mf. Masaki, Mikocheni, Kariakoo…', fArea: 'Anwani kamili ya delivery', fAreaPh: 'Mf. Mikocheni, Rose Garden Road — namba ya nyumba, mlango wa…', sendWa: 'Tuma oda kwa WhatsApp', payMpesa: 'Lipa kwa M-Pesa', mpesaScan: 'Scan QR hii au andika namba — inafanya kazi kutoka mitandao yote na benki.', mpesaNote: 'Lipa kutoka mitandao yote na benki — si Vodacom tu.', iPaid: 'Nimelipa — Thibitisha WhatsApp', backShop: 'Rudi dukani', addCart: 'Weka kikapuni', share: 'Shiriki', ownerTitle: 'Eneo la mwenye duka', ownerSub: 'Hapa unaona bidhaa zote. Kuongeza bidhaa mpya: bonyeza "Ongeza bidhaa" — picha, jina na bei tu.', tabProducts: 'Bidhaa', tabSettings: 'Mipangilio',  openSheet: 'Fungua Google Sheet', sheetNote: 'Badilisha bidhaa kwenye Google Sheet — ongeza, futa au badilisha bei, size na stock. Ukimaliza, duka linajisasisha lenyewe baada ya dakika chache.', tiktokNote: 'Link ya TikTok LIVE inawekwa kwenye Google Sheet — kwenye tab ya "Settings", andika link kwenye mstari wa tiktokUrl.', watchVideo: 'Tazama video', save: 'Hifadhi', securityTitle: 'Usalama', changePin: 'Badilisha PIN', regFinger: 'Washa alama ya kidole / uso', changeWord: 'Badilisha neno la siri',  accountTitle: 'Akaunti yangu', accountSub: 'Akaunti na kikapu vyote vinakaa kwenye simu yako tu — hakuna akaunti kwenye seva. Au endelea kama mgeni.', saveAccount: 'Hifadhi akaunti', logout: 'Toka kwenye akaunti', installTitle: 'Weka app kwenye simu yako', useFinger: 'Tumia alama ya kidole / uso',
   all: 'Vyote', women: 'Wanawake', men: 'Wanaume', children: 'Watoto', shoes: 'Viatu', allSizes: 'Size zote', askWa: 'Bei: uliza WhatsApp', askShop: 'Size: uliza dukani', sizesLabel: 'Size', added: 'Imewekwa kikapuni ✓', chooseSize: 'Chagua size kwanza', needName: 'Andika jina lako', needPhone: 'Andika namba ya simu', needTown: 'Andika mji / eneo lako', needAddress: 'Andika anwani kamili ya delivery', needSize: 'Chagua size ya bidhaa', orderSent: 'Oda imetumwa WhatsApp ✓ — sasa subiri jumla kutoka Angel Collection.', paidOk: 'Asante! Angel Collection itathibitisha malipo yako WhatsApp.', copied: 'Imenakiliwa ✓',  pinSet: 'PIN yako imewekwa ✓', pinWrong: 'PIN si sahihi — jaribu tena', locked: 'Imefungwa kwa dakika ', pinChanged: 'PIN imebadilishwa ✓', wordChanged: 'Neno la siri limebadilishwa ✓', fingerOk: 'Alama ya kidole imewashwa ✓', fingerFail: 'Alama ya kidole haikufanya kazi — tumia PIN', enterPin: 'Weka PIN yako ya tarakimu 6', setPin: 'Weka PIN yako mpya (tarakimu 6)', confirmPin: 'Rudia PIN yako mpya', pinMismatch: 'PIN hazilingani — anza tena', enterCurrentPin: 'Weka PIN yako ya sasa', enterOldWord: 'Andika neno la siri la zamani', enterNewWord: 'Andika neno jipya la siri', confirmNewWord: 'Rudia neno jipya la siri', wordMismatch: 'Maneno hayalingani — anza tena', noStock: 'Hakuna stock', priceNoteAsk: 'Baadhi ya bidhaa bei yake utauliza WhatsApp — Angel Collection itajibu na jumla ya mwisho (gauni + delivery).', accountSaved: 'Akaunti imehifadhiwa ✓', loggedOut: 'Umetoka kwenye akaunti', productSaved: 'Bidhaa imehifadhiwa ✓', productDeleted: 'Bidhaa imefutwa',  ourProducts: 'Bidhaa zetu', trust1: '✓ Malipo ya M-Pesa', trust2: '✓ Delivery Dar es Salaam', trust3: '✓ Nguo kutoka Uturuki', saleFilter: '🔖 Punguzo',
-  accountNav: 'Ingia', loginSignup: 'Ingia / Jiandikishe', acctNote: 'Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.', myOrders: 'Oda zangu', noOrders: 'Hakuna oda bado.', hello: 'Karibu, ', needAcct: 'Jaza jina, simu na PIN ya tarakimu 4', payIntro: 'Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.', payStep1t: 'Tuma oda kwa WhatsApp', payStep1s: 'Bonyeza kitufe cha kijani chini.', payStep2t: 'Tunajibu na jumla', payStep2s: 'Bei ya bidhaa + delivery. Delivery inategemea mahali ulipo.', payStep3t: 'Lipa kwa M-Pesa', payStep3s: 'Lipa jumla hiyo kwa namba au QR hapa chini.', payStep4t: 'Tuma uthibitisho WhatsApp', payStep4s: 'Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.', tDress: 'Bidhaa', tDelivery: 'Delivery', tGrand: 'Jumla ya kulipa', delAsk: 'Uliza WhatsApp', delFinding: 'Inatafuta umbali wa delivery…', delUnknown: 'Hatukupata eneo hilo — delivery itajulikana WhatsApp.', delGpsFail: 'Hatukupata eneo lako — andika eneo kwa mkono.', useLocation: 'Tumia eneo langu', findDelivery: 'Tafuta delivery', totalNoteAsk: 'Jumla ya mwisho itathibitishwa WhatsApp.', addProduct: 'Ongeza bidhaa', addProductNote: 'Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.', wizTitle: 'Ongeza bidhaa', wizSub: 'Picha, jina na bei tu — mengine ni hiari.', wizPick: 'Chagua picha za bidhaa (hadi 5)', wizDriveHelp: 'Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)', wizLink: 'Link ya picha (kutoka Google Drive)', wizName: 'Jina la bidhaa *', wizPrice: 'Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"', wizOptional: 'Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.', wizCat: 'Aina', wizSizes: 'Size (mf. 44,46,48 au S,M,L)', wizSale: 'Bei ya punguzo (TZS) — hiari', wizDesc: 'Maelezo mafupi — hiari', wizVideo: 'Link ya video — hiari', wizPasteHelp: '1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.', wizCopy: 'Nakili mstari', next: 'Endelea →', wizBadLink: 'Link hii si ya picha — tumia link kutoka Google Drive', wizNeedPhoto: 'Weka link ya picha kwanza', wizNeedNamePrice: 'Andika jina la bidhaa na bei', wizCopied: 'Imenakiliwa ✓ — sasa bandika kwenye Sheet', orderStatusSent: 'Imetumwa WhatsApp ✓', orderStatusPaid: 'Imelipwa ✓', pricedItems: 'Bidhaa zenye bei', unpricedItems: 'Bidhaa bila bei', delOut: 'Eneo hilo liko nje ya Dar es Salaam — delivery itajulikana WhatsApp.', delBare: 'Andika eneo kamili — mf. barabara na eneo (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Eneo lako', delFound: 'Tumepata: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Tuma oda kwanza, halafu thibitisha malipo.', paidNeedCode: 'Andika namba ya muamala wa M-Pesa na kiasi ulicholipa.', txnCode: 'Namba ya muamala (M-Pesa)', amountPaid: 'Kiasi ulicholipa (TZS)', paidTitle: 'Umelipa? Thibitisha hapa', clearCart: 'Futa kikapu', cartCleared: 'Kikapu kimefutwa', noSizeAsk: 'Uliza dukani — bidhaa hii haina size bado', contactLineLabel: 'Msaada? Tupigie', missingFields: 'Tafadhali jaza: ', fNameShort: 'jina', fPhoneShort: 'simu', fTownShort: 'mji', fAreaShort: 'anwani', ownerWelcome: 'Karibu — hapa ndipo unaposimamia duka lako.', ownerProductsTitle: 'Bidhaa zako', ownerSettingsTitle: 'Mipangilio', tiktokLabel: 'Link ya TikTok LIVE', tiktokHelp: 'Wateja wakibonyeza "Tazama LIVE TikTok" dukani, wanaenda kwenye live yako.', ownerLock: 'Funga — toka kwenye eneo hili', editProduct: 'Hariri', deleteProduct: 'Futa', confirmDelete: 'Una uhakika unataka kufuta "{name}"? Kitendo hiki hakiwezi kutenduliwa.', yesDelete: 'Ndiyo, futa', cancel: 'Ghairi', formTitleAdd: 'Ongeza bidhaa', formTitleEdit: 'Hariri bidhaa', saveProduct: 'Hifadhi bidhaa ✓', saving: 'Inahifadhi…', needBackend: 'Upakiaji wa picha unaandaliwa bado — Collin anakamilisha usanidi, jaribu tena hivi karibuni.', photoHint: 'Chagua hadi picha 5 kutoka simu yako — ya kwanza ndiyo inayoonekana dukani, nyingine ni pembe nyingine za gauni. Picha zinapakiwa zenyewe, hakuna link wala kunakili.', photoRequired: 'Chagua picha au video ya bidhaa kwanza', photosCount: 'Picha {n}', photoCover: 'Jalada', tooManyPhotos: 'Picha 5 tu kwa bidhaa — chagua chache zaidi', photosTooBig: 'Picha ni kubwa sana kwa pamoja (zaidi ya MB 20)', wizPickVideo: 'Chagua video (hiari, hadi dakika 2)', videoHint: 'Video inapakiwa yenyewe dukani, kama picha — hadi dakika 2, hadi MB 20.', videoTooLong: 'Video ni ndefu kuliko dakika 2 — chagua fupi zaidi', videoTooBig: 'Video ni kubwa kuliko MB 20 — chagua ndogo zaidi', nameRequired: 'Andika jina la bidhaa', saveFailed: 'Haikuhifadhiwa — angalia mtandao na ujaribu tena.', tiktokSaved: 'Link ya TikTok imehifadhiwa ✓', startCode: 'Weka namba ya kuanza (Collin alikupa)', startCodeWrong: 'Namba si sahihi — jaribu tena', lockedOut: 'Umetoka kwenye eneo la mwenye duka', loading: 'Inapakia…', newBadge: 'Mpya', wizStock: 'Idadi iliyopo (hiari)', orderPrepared: 'Oda imetayarishwa ✓ — itume kwa WhatsApp, kisha rudi hapa kuthibitisha umetuma.', orderStatusPrepared: 'Imetayarishwa — haijatuma bado', confirmSendQ: 'Umetuma oda hii kwa WhatsApp?', confirmSendYes: 'Ndiyo, nimetuma ✓', confirmSendNo: 'Bado sijatuma', oneSize: 'Size moja', oneSizeCheck: 'Hakuna size — one size', removedNoSize: 'Bidhaa moja imeondolewa kikapuni — haina size, uliza dukani.', submitCode: 'Ingia →', acctPin: 'PIN (tarakimu 4)', typesWord: 'aina', totalWord: 'kwa jumla', stockLabel: 'Idadi', wizStep1: '1. Picha', wizStep2: '2. Jina na bei', wizStep3: '3. Maliza', saleWord: 'Punguzo', wasPrice: 'ilikuwa', remove: '✕ Ondoa', txnWord: 'Muamala', ownerBioNoteYes: 'Simu hii inasaidia alama ya kidole / uso.', ownerBioNoteNo: 'Simu hii haiungi alama ya kidole hapa — PIN inatosha.', close: 'Funga', clearSearch: 'Futa utafutaji', galPrev: 'Picha iliyotangulia', galNext: 'Picha inayofuata', copyNumber: 'Nakili namba', confirmClearCart: 'Una uhakika unataka kufuta kikapu chote?', badPhone: 'Namba ya simu si sahihi — andika kama 0713 626 943', noResults: 'Hakuna bidhaa inayolingana na "{q}"', noResultsSub: 'Jaribu neno lingine au futa utafutaji.', delFeeNote: 'Delivery inahesabiwa kutokana na anwani yako — kuanzia TZS 4,000 ndani ya Dar es Salaam.', photoWord: 'Picha',  },
+  accountNav: 'Ingia', loginSignup: 'Ingia / Jiandikishe', acctNote: 'Akaunti inakaa kwenye simu yako — ni yako tu. Ukibadilisha simu, jiandikishe tena.', myOrders: 'Oda zangu', noOrders: 'Hakuna oda bado.', hello: 'Karibu, ', needAcct: 'Jaza jina, simu na PIN ya tarakimu 4', payIntro: 'Malipo ni rahisi — hatua 4 tu, na unalipa baada ya kupata jumla.', payStep1t: 'Tuma oda kwa WhatsApp', payStep1s: 'Bonyeza kitufe cha kijani chini.', payStep2t: 'Tunajibu na jumla', payStep2s: 'Bei ya bidhaa + delivery. Delivery inategemea mahali ulipo.', payStep3t: 'Lipa kwa M-Pesa', payStep3s: 'Lipa jumla hiyo kwa namba au QR hapa chini.', payStep4t: 'Tuma uthibitisho WhatsApp', payStep4s: 'Tuma screenshot ya malipo — tunathibitisha na kutuma gauni lako.', tDress: 'Bidhaa', tDelivery: 'Delivery', tGrand: 'Jumla ya kulipa', delAsk: 'Uliza WhatsApp', delFinding: 'Inatafuta umbali wa delivery…', delUnknown: 'Hatukupata eneo hilo — delivery itajulikana WhatsApp.', delGpsFail: 'Hatukupata eneo lako — andika eneo kwa mkono.', useLocation: 'Tumia eneo langu', findDelivery: 'Tafuta delivery', totalNoteAsk: 'Jumla ya mwisho itathibitishwa WhatsApp.', addProduct: 'Ongeza bidhaa', addProductNote: 'Kuongeza bidhaa ni rahisi: picha, jina na bei tu — mengine ni hiari.', wizTitle: 'Ongeza bidhaa', wizSub: 'Picha, jina na bei tu — mengine ni hiari.', wizPick: 'Chagua picha za bidhaa (hadi 5)', wizDriveHelp: 'Ili picha ionekane dukani: 1. Fungua Google Drive, pakia picha hii. 2. Bonyeza ⋮ kwenye picha → Share → Copy link. 3. Bandika link hapa chini. (Picha hapo juu ni kwa kuangalia tu — link ndiyo inayotumika dukani.)', wizLink: 'Link ya picha (kutoka Google Drive)', wizName: 'Jina la bidhaa *', wizPrice: 'Bei (TZS) — ukiiacha tupu, duka linaandika "uliza WhatsApp"', wizOptional: 'Hizi hapa chini ni hiari — ukiziacha tupu, duka linatumia chaguo za kawaida.', wizCat: 'Aina', wizSizes: 'Size (mf. 44,46,48 au S,M,L)', wizSale: 'Bei ya punguzo (TZS) — hiari', wizDesc: 'Maelezo mafupi — hiari', wizVideo: 'Link ya video — hiari', wizPasteHelp: '1. Bonyeza "Nakili mstari". 2. Fungua Google Sheet. 3. Gusa seli ya kwanza kwenye mstari ulio wazi, bandika. 4. Subiri dakika chache — bidhaa inaonekana dukani.', wizCopy: 'Nakili mstari', next: 'Endelea →', wizBadLink: 'Link hii si ya picha — tumia link kutoka Google Drive', wizNeedPhoto: 'Weka link ya picha kwanza', wizNeedNamePrice: 'Andika jina la bidhaa na bei', wizCopied: 'Imenakiliwa ✓ — sasa bandika kwenye Sheet', orderStatusSent: 'Imetumwa WhatsApp ✓', orderStatusPaid: 'Imelipwa ✓', pricedItems: 'Bidhaa zenye bei', unpricedItems: 'Bidhaa bila bei', delOut: 'Eneo hilo liko nje ya Dar es Salaam — delivery itajulikana WhatsApp.', delBare: 'Andika eneo kamili — mf. barabara na eneo (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Eneo lako', delFound: 'Tumepata: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Tuma oda kwanza, halafu thibitisha malipo.', paidNeedCode: 'Andika namba ya muamala wa M-Pesa na kiasi ulicholipa.', txnCode: 'Namba ya muamala (M-Pesa)', amountPaid: 'Kiasi ulicholipa (TZS)', paidTitle: 'Umelipa? Thibitisha hapa', clearCart: 'Futa kikapu', cartCleared: 'Kikapu kimefutwa', noSizeAsk: 'Uliza dukani — bidhaa hii haina size bado', contactLineLabel: 'Msaada? Tupigie', missingFields: 'Tafadhali jaza: ', fNameShort: 'jina', fPhoneShort: 'simu', fTownShort: 'mji', fAreaShort: 'anwani', ownerWelcome: 'Karibu — hapa ndipo unaposimamia duka lako.', ownerProductsTitle: 'Bidhaa zako', ownerSettingsTitle: 'Mipangilio', tiktokLabel: 'Link ya TikTok LIVE', tiktokHelp: 'Wateja wakibonyeza "Tazama LIVE TikTok" dukani, wanaenda kwenye live yako.', ownerLock: 'Funga — toka kwenye eneo hili', editProduct: 'Hariri', deleteProduct: 'Futa', confirmDelete: 'Una uhakika unataka kufuta "{name}"? Kitendo hiki hakiwezi kutenduliwa.', yesDelete: 'Ndiyo, futa', cancel: 'Ghairi', formTitleAdd: 'Ongeza bidhaa', formTitleEdit: 'Hariri bidhaa', saveProduct: 'Hifadhi bidhaa ✓', saving: 'Inahifadhi…', needBackend: 'Upakiaji wa picha unaandaliwa bado — Collin anakamilisha usanidi, jaribu tena hivi karibuni.', photoHint: 'Chagua hadi picha 5 kutoka simu yako — ya kwanza ndiyo inayoonekana dukani, nyingine ni pembe nyingine za gauni. Picha zinapakiwa zenyewe, hakuna link wala kunakili.', photoRequired: 'Chagua picha au video ya bidhaa kwanza', photosCount: 'Picha {n}', photoCover: 'Jalada', tooManyPhotos: 'Picha 5 tu kwa bidhaa — chagua chache zaidi', photosTooBig: 'Picha ni kubwa sana kwa pamoja (zaidi ya MB 20)', wizPickVideo: 'Chagua video (hiari, hadi dakika 2)', videoHint: 'Video inapakiwa yenyewe dukani, kama picha — hadi dakika 2, hadi MB 20.', videoTooLong: 'Video ni ndefu kuliko dakika 2 — chagua fupi zaidi', videoTooBig: 'Video ni kubwa kuliko MB 20 — chagua ndogo zaidi', nameRequired: 'Andika jina la bidhaa', saveFailed: 'Haikuhifadhiwa — angalia mtandao na ujaribu tena.', tiktokSaved: 'Link ya TikTok imehifadhiwa ✓', startCode: 'Weka namba ya kuanza (Collin alikupa)', startCodeWrong: 'Namba si sahihi — jaribu tena', lockedOut: 'Umetoka kwenye eneo la mwenye duka', loading: 'Inapakia…', newBadge: 'Mpya', wizStock: 'Idadi iliyopo (hiari)', orderPrepared: 'Oda imetayarishwa ✓ — itume kwa WhatsApp, kisha rudi hapa kuthibitisha umetuma.', orderStatusPrepared: 'Imetayarishwa — haijatuma bado', confirmSendQ: 'Umetuma oda hii kwa WhatsApp?', confirmSendYes: 'Ndiyo, nimetuma ✓', confirmSendNo: 'Bado sijatuma', oneSize: 'Size moja', oneSizeCheck: 'Hakuna size — one size', removedNoSize: 'Bidhaa moja imeondolewa kikapuni — haina size, uliza dukani.', submitCode: 'Ingia →', acctPin: 'PIN (tarakimu 4)', typesWord: 'aina', totalWord: 'kwa jumla', stockLabel: 'Idadi', wizStep1: '1. Picha', wizStep2: '2. Jina na bei', wizStep3: '3. Maliza', saleWord: 'Punguzo', wasPrice: 'ilikuwa', remove: '✕ Ondoa', txnWord: 'Muamala', ownerBioNoteYes: 'Simu hii inasaidia alama ya kidole / uso.', ownerBioNoteNo: 'Simu hii haiungi alama ya kidole hapa — PIN inatosha.', close: 'Funga', clearSearch: 'Futa utafutaji', galPrev: 'Picha iliyotangulia', galNext: 'Picha inayofuata', copyNumber: 'Nakili namba', confirmClearCart: 'Una uhakika unataka kufuta kikapu chote?', badPhone: 'Namba ya simu si sahihi — andika kama 0713 626 943 au +1 437 992 2993', noResults: 'Hakuna bidhaa inayolingana na "{q}"', noResultsSub: 'Jaribu neno lingine au futa utafutaji.', delFeeNote: 'Delivery inahesabiwa kutokana na anwani yako — kuanzia TZS 4,000 ndani ya Dar es Salaam.', photoWord: 'Picha', googleSigninNote: 'Ingia na akaunti yako ya Google kuendelea', googleSetupNote: 'Usanidi wa Google haujakamilika — Collin anakamilisha usanidi.', sessionExpired: 'Kipindi kimeisha — andika PIN yako tena.', signOut: 'Toka kwenye simu hii', signedOut: 'Umetoka — ingia tena ukirudi', pinManagedBy: 'PIN yako inabadilishwa na Collin — ukisahau, mwambie.', ownerSummary: 'Bidhaa {total} • Bila bei {noPrice} • Zimeisha {gone}', financeTitle: 'Fedha', finStockValue: 'Thamani ya bidhaa dukani', finPriced: 'Bidhaa zenye bei', finUnpriced: 'Bidhaa bila bei', finGone: 'Zimeisha', finNote: 'Hii ni thamani ya bidhaa zilizopo dukani. Pesa uliyopokea iko WhatsApp na M-Pesa — duka halioni malipo.',  },
 en: { install: 'Get app', cart: 'Cart', heroTitle: 'Dress like a queen', heroSub: "Women's fashion from Turkey, Dar es Salaam. Shop online, pay with M-Pesa — men's, children's and shoes coming soon.", shopNow: 'Start shopping ↓', tiktokLive: 'Watch LIVE on TikTok', searchPh: 'Search dresses or clothes…', emptyTitle: 'Nothing here yet', emptySub: 'New items are coming — check back soon.', aboutTitle: 'About the shop', aboutText: "Angel Collection is a women's fashion shop from Turkey. Find us in Mikocheni kwa Nyerere and Mwenge TRA, Dar es Salaam. We deliver in Dar es Salaam and nearby areas — outside Dar es Salaam, ask on WhatsApp.", callUs: 'Call us:', footerNote: 'Shop online • Pay with M-Pesa • Delivery in Dar es Salaam', shop: '🛍️ Shop', myCart: 'My cart', cartSub: 'Your items are saved here. Type your area — the delivery price appears by itself. The order goes to WhatsApp, then you pay with M-Pesa.', cartEmptyTitle: 'Your cart is empty', cartEmptySub: 'Choose an item you love and add it to the cart.', total: 'Total', yourDetails: 'Your details', fName: 'Your name', fPhone: 'Phone number (WhatsApp)', fTown: 'Your town / area', fTownPh: 'E.g. Masaki, Mikocheni, Kariakoo…', fArea: 'Full delivery address', fAreaPh: 'E.g. Mikocheni, Rose Garden Road — house number, gate…', sendWa: 'Send order on WhatsApp', payMpesa: 'Pay with M-Pesa', mpesaScan: 'Scan this QR or type the number — it works from all networks and banks.', mpesaNote: 'Pay from all networks and banks — not Vodacom only.', iPaid: 'I have paid — Confirm on WhatsApp', backShop: 'Back to shop', addCart: 'Add to cart', share: 'Share', ownerTitle: 'Owner area', ownerSub: 'See all products here. To add a new product, tap "Add product" — photo, name and price only.', tabProducts: 'Products', tabSettings: 'Settings',  openSheet: 'Open Google Sheet', sheetNote: 'Change products in the Google Sheet — add, delete or change prices, sizes and stock. When you finish, the shop updates itself after a few minutes.', tiktokNote: 'The TikTok LIVE link is set in the Google Sheet — on the "Settings" tab, write the link on the tiktokUrl row.', watchVideo: 'Watch video', save: 'Save', securityTitle: 'Security', changePin: 'Change PIN', regFinger: 'Turn on fingerprint / face', changeWord: 'Change secret word',  accountTitle: 'My account', accountSub: 'Your account and cart live only on this phone — there is no account on a server. Or keep shopping as a guest.', saveAccount: 'Save account', logout: 'Log out', installTitle: 'Put the app on your phone', useFinger: 'Use fingerprint / face',
   all: 'All', women: 'Women', men: 'Men', children: 'Children', shoes: 'Shoes', allSizes: 'All sizes', askWa: 'Price: ask on WhatsApp', askShop: 'Size: ask in the shop', sizesLabel: 'Sizes', added: 'Added to cart ✓', chooseSize: 'Choose a size first', needName: 'Write your name', needPhone: 'Write your phone number', needTown: 'Write your town / area', needAddress: 'Write the full delivery address', needSize: 'Choose the product size', orderSent: 'Order sent on WhatsApp ✓ — now wait for the total from Angel Collection.', paidOk: 'Thank you! Angel Collection will confirm your payment on WhatsApp.', copied: 'Copied ✓',  pinSet: 'Your PIN is set ✓', pinWrong: 'Wrong PIN — try again', locked: 'Locked for ', pinChanged: 'PIN changed ✓', wordChanged: 'Secret word changed ✓', fingerOk: 'Fingerprint turned on ✓', fingerFail: 'Fingerprint did not work — use your PIN', enterPin: 'Enter your 6-digit PIN', setPin: 'Set your new PIN (6 digits)', confirmPin: 'Repeat your new PIN', pinMismatch: 'PINs do not match — start again', enterCurrentPin: 'Enter your current PIN', enterOldWord: 'Type the old secret word', enterNewWord: 'Type the new secret word', confirmNewWord: 'Repeat the new secret word', wordMismatch: 'Words do not match — start again', noStock: 'Out of stock', priceNoteAsk: 'Some items have no price here — ask on WhatsApp. Angel Collection will reply with the final total (dress + delivery).', accountSaved: 'Account saved ✓', loggedOut: 'Logged out', productSaved: 'Product saved ✓', productDeleted: 'Product deleted',  ourProducts: 'Our products', trust1: '✓ M-Pesa payment', trust2: '✓ Delivery in Dar es Salaam', trust3: '✓ Clothes from Turkey', saleFilter: '🔖 Sale',
-  accountNav: 'Log in', loginSignup: 'Log in / Sign up', acctNote: 'Your account lives on your phone — only yours. If you change phones, sign up again.', myOrders: 'My orders', noOrders: 'No orders yet.', hello: 'Welcome, ', needAcct: 'Fill name, phone and a 4-digit PIN', payIntro: 'Paying is simple — just 4 steps, and you pay after you get the total.', payStep1t: 'Send your order on WhatsApp', payStep1s: 'Tap the green button below.', payStep2t: 'We reply with the total', payStep2s: 'Item + delivery. Delivery depends on where you live.', payStep3t: 'Pay with M-Pesa', payStep3s: 'Pay that total with the number or QR below.', payStep4t: 'Send the confirmation on WhatsApp', payStep4s: 'Send a screenshot of the payment — we confirm and send your dress.', tDress: 'Items', tDelivery: 'Delivery', tGrand: 'Total to pay', delAsk: 'Ask on WhatsApp', delFinding: 'Checking the delivery distance…', delUnknown: 'We could not find that place — delivery will be confirmed on WhatsApp.', delGpsFail: 'We could not get your location — please type your area.', useLocation: 'Use my location', findDelivery: 'Find delivery', totalNoteAsk: 'The final total will be confirmed on WhatsApp.', addProduct: 'Add product', addProductNote: 'Adding a product is simple: photo, name and price only — the rest is optional.', wizTitle: 'Add product', wizSub: 'Photo, name and price only — the rest is optional.', wizPick: 'Choose the product photos (up to 5)', wizDriveHelp: 'For the photo to show in the shop: 1. Open Google Drive, upload this photo. 2. Tap ⋮ on the photo → Share → Copy link. 3. Paste the link below. (The photo above is just a preview — the link is what the shop uses.)', wizLink: 'Photo link (from Google Drive)', wizName: 'Product name *', wizPrice: 'Price (TZS) — leave empty and the shop says "ask on WhatsApp"', wizOptional: 'These below are optional — leave them empty and the shop uses the usual defaults.', wizCat: 'Category', wizSizes: 'Sizes (e.g. 44,46,48 or S,M,L)', wizSale: 'Sale price (TZS) — optional', wizDesc: 'Short description — optional', wizVideo: 'Video link — optional', wizPasteHelp: '1. Tap "Copy row". 2. Open the Google Sheet. 3. Tap the first cell of an empty row and paste. 4. Wait a few minutes — the product appears in the shop.', wizCopy: 'Copy row', next: 'Continue →', wizBadLink: 'That link is not a photo — use a link from Google Drive', wizNeedPhoto: 'Add the photo link first', wizNeedNamePrice: 'Write the product name and price', wizCopied: 'Copied ✓ — now paste it into the Sheet', orderStatusSent: 'Sent on WhatsApp ✓', orderStatusPaid: 'Paid ✓', pricedItems: 'Priced items', unpricedItems: 'Unpriced items', delOut: 'That place is outside Dar es Salaam — delivery will be confirmed on WhatsApp.', delBare: 'Type a full address — e.g. street and area (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Your location', delFound: 'Found: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Send the order first, then confirm payment.', paidNeedCode: 'Enter the M-Pesa transaction code and the amount you paid.', txnCode: 'Transaction code (M-Pesa)', amountPaid: 'Amount you paid (TZS)', paidTitle: 'Have you paid? Confirm here', clearCart: 'Clear cart', cartCleared: 'Cart cleared', noSizeAsk: 'Ask in the shop — this item has no size yet', contactLineLabel: 'Need help? Call', missingFields: 'Please fill in: ', fNameShort: 'name', fPhoneShort: 'phone', fTownShort: 'town', fAreaShort: 'address', ownerWelcome: 'Welcome — this is where you run your shop.', ownerProductsTitle: 'Your products', ownerSettingsTitle: 'Settings', tiktokLabel: 'TikTok LIVE link', tiktokHelp: 'When customers tap "Watch LIVE on TikTok" in the shop, they go to your live.', ownerLock: 'Lock — leave this area', editProduct: 'Edit', deleteProduct: 'Delete', confirmDelete: 'Are you sure you want to delete "{name}"? This cannot be undone.', yesDelete: 'Yes, delete', cancel: 'Cancel', formTitleAdd: 'Add product', formTitleEdit: 'Edit product', saveProduct: 'Save product ✓', saving: 'Saving…', needBackend: 'Photo upload is still being set up — Collin is finishing it, please try again soon.', photoHint: 'Pick up to 5 photos from your phone — the first is the cover in the shop, the others are extra angles. Photos upload themselves, no link and no copying.', photoRequired: 'Choose a product photo or video first', photosCount: '{n} photos', photoCover: 'Cover', tooManyPhotos: 'Only 5 photos per product — choose fewer', photosTooBig: 'The photos are too big together (over 20 MB)', wizPickVideo: 'Choose a video (optional, up to 2 minutes)', videoHint: 'The video uploads itself to the shop, like the photo — up to 2 minutes, up to 20 MB.', videoTooLong: 'Video is longer than 2 minutes — choose a shorter one', videoTooBig: 'Video is bigger than 20 MB — choose a smaller one', nameRequired: 'Write the product name', saveFailed: 'Not saved — check your connection and try again.', tiktokSaved: 'TikTok link saved ✓', startCode: 'Enter the start code (Collin gave it to you)', startCodeWrong: 'Wrong code — try again', lockedOut: 'You have left the owner area', loading: 'Loading…', newBadge: 'New', wizStock: 'Stock available (optional)', orderPrepared: 'Order prepared ✓ — send it on WhatsApp, then come back here to confirm you sent it.', orderStatusPrepared: 'Prepared — not sent yet', confirmSendQ: 'Did you send this order on WhatsApp?', confirmSendYes: 'Yes, I sent it ✓', confirmSendNo: 'Not yet', oneSize: 'One size', oneSizeCheck: 'No size needed — one size', removedNoSize: 'One item was removed from your cart — it has no size, ask in the shop.', submitCode: 'Continue →', acctPin: 'PIN (4 digits)', typesWord: 'items', totalWord: 'in total', stockLabel: 'Stock', wizStep1: '1. Photo', wizStep2: '2. Name and price', wizStep3: '3. Done', saleWord: 'Sale', wasPrice: 'was', remove: '✕ Remove', txnWord: 'Transaction', ownerBioNoteYes: 'This phone supports fingerprint / face.', ownerBioNoteNo: 'This phone does not support fingerprint here — the PIN is enough.', close: 'Close', clearSearch: 'Clear search', galPrev: 'Previous photo', galNext: 'Next photo', copyNumber: 'Copy number', confirmClearCart: 'Are you sure you want to clear the whole cart?', badPhone: 'That phone number does not look right — write it like 0713 626 943', noResults: 'No products match "{q}"', noResultsSub: 'Try another word or clear the search.', delFeeNote: 'Delivery is calculated from your address — from TZS 4,000 inside Dar es Salaam.', photoWord: 'Photo',  },
+  accountNav: 'Log in', loginSignup: 'Log in / Sign up', acctNote: 'Your account lives on your phone — only yours. If you change phones, sign up again.', myOrders: 'My orders', noOrders: 'No orders yet.', hello: 'Welcome, ', needAcct: 'Fill name, phone and a 4-digit PIN', payIntro: 'Paying is simple — just 4 steps, and you pay after you get the total.', payStep1t: 'Send your order on WhatsApp', payStep1s: 'Tap the green button below.', payStep2t: 'We reply with the total', payStep2s: 'Item + delivery. Delivery depends on where you live.', payStep3t: 'Pay with M-Pesa', payStep3s: 'Pay that total with the number or QR below.', payStep4t: 'Send the confirmation on WhatsApp', payStep4s: 'Send a screenshot of the payment — we confirm and send your dress.', tDress: 'Items', tDelivery: 'Delivery', tGrand: 'Total to pay', delAsk: 'Ask on WhatsApp', delFinding: 'Checking the delivery distance…', delUnknown: 'We could not find that place — delivery will be confirmed on WhatsApp.', delGpsFail: 'We could not get your location — please type your area.', useLocation: 'Use my location', findDelivery: 'Find delivery', totalNoteAsk: 'The final total will be confirmed on WhatsApp.', addProduct: 'Add product', addProductNote: 'Adding a product is simple: photo, name and price only — the rest is optional.', wizTitle: 'Add product', wizSub: 'Photo, name and price only — the rest is optional.', wizPick: 'Choose the product photos (up to 5)', wizDriveHelp: 'For the photo to show in the shop: 1. Open Google Drive, upload this photo. 2. Tap ⋮ on the photo → Share → Copy link. 3. Paste the link below. (The photo above is just a preview — the link is what the shop uses.)', wizLink: 'Photo link (from Google Drive)', wizName: 'Product name *', wizPrice: 'Price (TZS) — leave empty and the shop says "ask on WhatsApp"', wizOptional: 'These below are optional — leave them empty and the shop uses the usual defaults.', wizCat: 'Category', wizSizes: 'Sizes (e.g. 44,46,48 or S,M,L)', wizSale: 'Sale price (TZS) — optional', wizDesc: 'Short description — optional', wizVideo: 'Video link — optional', wizPasteHelp: '1. Tap "Copy row". 2. Open the Google Sheet. 3. Tap the first cell of an empty row and paste. 4. Wait a few minutes — the product appears in the shop.', wizCopy: 'Copy row', next: 'Continue →', wizBadLink: 'That link is not a photo — use a link from Google Drive', wizNeedPhoto: 'Add the photo link first', wizNeedNamePrice: 'Write the product name and price', wizCopied: 'Copied ✓ — now paste it into the Sheet', orderStatusSent: 'Sent on WhatsApp ✓', orderStatusPaid: 'Paid ✓', pricedItems: 'Priced items', unpricedItems: 'Unpriced items', delOut: 'That place is outside Dar es Salaam — delivery will be confirmed on WhatsApp.', delBare: 'Type a full address — e.g. street and area (Masaki, Mikocheni, Kariakoo).', yourSpot: 'Your location', delFound: 'Found: {name} — {km} km • delivery {fee}', paidNeedOrder: 'Send the order first, then confirm payment.', paidNeedCode: 'Enter the M-Pesa transaction code and the amount you paid.', txnCode: 'Transaction code (M-Pesa)', amountPaid: 'Amount you paid (TZS)', paidTitle: 'Have you paid? Confirm here', clearCart: 'Clear cart', cartCleared: 'Cart cleared', noSizeAsk: 'Ask in the shop — this item has no size yet', contactLineLabel: 'Need help? Call', missingFields: 'Please fill in: ', fNameShort: 'name', fPhoneShort: 'phone', fTownShort: 'town', fAreaShort: 'address', ownerWelcome: 'Welcome — this is where you run your shop.', ownerProductsTitle: 'Your products', ownerSettingsTitle: 'Settings', tiktokLabel: 'TikTok LIVE link', tiktokHelp: 'When customers tap "Watch LIVE on TikTok" in the shop, they go to your live.', ownerLock: 'Lock — leave this area', editProduct: 'Edit', deleteProduct: 'Delete', confirmDelete: 'Are you sure you want to delete "{name}"? This cannot be undone.', yesDelete: 'Yes, delete', cancel: 'Cancel', formTitleAdd: 'Add product', formTitleEdit: 'Edit product', saveProduct: 'Save product ✓', saving: 'Saving…', needBackend: 'Photo upload is still being set up — Collin is finishing it, please try again soon.', photoHint: 'Pick up to 5 photos from your phone — the first is the cover in the shop, the others are extra angles. Photos upload themselves, no link and no copying.', photoRequired: 'Choose a product photo or video first', photosCount: '{n} photos', photoCover: 'Cover', tooManyPhotos: 'Only 5 photos per product — choose fewer', photosTooBig: 'The photos are too big together (over 20 MB)', wizPickVideo: 'Choose a video (optional, up to 2 minutes)', videoHint: 'The video uploads itself to the shop, like the photo — up to 2 minutes, up to 20 MB.', videoTooLong: 'Video is longer than 2 minutes — choose a shorter one', videoTooBig: 'Video is bigger than 20 MB — choose a smaller one', nameRequired: 'Write the product name', saveFailed: 'Not saved — check your connection and try again.', tiktokSaved: 'TikTok link saved ✓', startCode: 'Enter the start code (Collin gave it to you)', startCodeWrong: 'Wrong code — try again', lockedOut: 'You have left the owner area', loading: 'Loading…', newBadge: 'New', wizStock: 'Stock available (optional)', orderPrepared: 'Order prepared ✓ — send it on WhatsApp, then come back here to confirm you sent it.', orderStatusPrepared: 'Prepared — not sent yet', confirmSendQ: 'Did you send this order on WhatsApp?', confirmSendYes: 'Yes, I sent it ✓', confirmSendNo: 'Not yet', oneSize: 'One size', oneSizeCheck: 'No size needed — one size', removedNoSize: 'One item was removed from your cart — it has no size, ask in the shop.', submitCode: 'Continue →', acctPin: 'PIN (4 digits)', typesWord: 'items', totalWord: 'in total', stockLabel: 'Stock', wizStep1: '1. Photo', wizStep2: '2. Name and price', wizStep3: '3. Done', saleWord: 'Sale', wasPrice: 'was', remove: '✕ Remove', txnWord: 'Transaction', ownerBioNoteYes: 'This phone supports fingerprint / face.', ownerBioNoteNo: 'This phone does not support fingerprint here — the PIN is enough.', close: 'Close', clearSearch: 'Clear search', galPrev: 'Previous photo', galNext: 'Next photo', copyNumber: 'Copy number', confirmClearCart: 'Are you sure you want to clear the whole cart?', badPhone: 'That phone number does not look right — write it like 0713 626 943 or +1 437 992 2993', noResults: 'No products match "{q}"', noResultsSub: 'Try another word or clear the search.', delFeeNote: 'Delivery is calculated from your address — from TZS 4,000 inside Dar es Salaam.', photoWord: 'Photo', googleSigninNote: 'Sign in with your Google account to continue', googleSetupNote: 'Google sign-in is not set up yet — Collin is finishing the setup.', sessionExpired: 'Your session ended — type your PIN again.', signOut: 'Sign out on this phone', signedOut: 'Signed out — sign in again when you come back', pinManagedBy: 'Your PIN is changed by Collin — if you forget it, tell him.', ownerSummary: '{total} products • {noPrice} without price • {gone} gone', financeTitle: 'Money', finStockValue: 'Value of goods in the shop', finPriced: 'Priced items', finUnpriced: 'Items without a price', finGone: 'Gone', finNote: 'This is the value of the goods listed in the shop. Money you received is on WhatsApp and M-Pesa — the shop does not see payments.',  },
 };
 
 let lang = localStorage.getItem(LS.lang) || 'sw';
@@ -621,13 +617,31 @@ if (galBox) {
 }
 
 /* ---------- cart (per customer) ---------- */
-function normPhone(p) { const d = String(p || '').replace(/\D/g, ''); if (d.length === 12 && d.startsWith('255')) return '0' + d.slice(3); return d; }
-/* A Tanzanian mobile number: 10 digits starting with 0 (0713...),
-   9 digits starting with 6/7, or 12 digits starting with 255.
-   Anything else ("abc", too short) is not a phone number. */
+function normPhone(p) {
+  const raw = String(p || '').trim();
+  const d = raw.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('255')) return '0' + d.slice(3);
+  /* International: keep the + country code (E.164), so +1 437... and
+     1437... are the same account. A plain 10-digit number stays as is. */
+  if (raw.charAt(0) === '+' && d.length >= 7 && d.length <= 15) return '+' + d;
+  if (d.length === 11 && d.charAt(0) === '1') return '+' + d;
+  return d;
+}
+/* A real phone number. Tanzanian mobile first (the shop's customers):
+   10 digits starting with 0 (0713...), 9 digits starting with 6/7,
+   or 12 digits starting with 255. But customers and family abroad
+   also use the shop, so an international number counts too: a +
+   country-code number (7–15 digits), an 11-digit number starting
+   with 1 (+1...), or a 10-digit number (area code + number, as in
+   North America). Anything else ("abc", too short) is not a number. */
 function isValidPhone(p) {
-  const d = String(p || '').replace(/\D/g, '');
-  return (d.length === 10 && d.charAt(0) === '0') || (d.length === 9 && /^[67]/.test(d)) || (d.length === 12 && d.startsWith('255'));
+  const raw = String(p || '').trim();
+  const d = raw.replace(/\D/g, '');
+  if ((d.length === 10 && d.charAt(0) === '0') || (d.length === 9 && /^[67]/.test(d)) || (d.length === 12 && d.startsWith('255'))) return true;
+  if (raw.charAt(0) === '+' && d.length >= 7 && d.length <= 15) return true;
+  if (d.length === 11 && d.charAt(0) === '1') return true;
+  if (d.length === 10 && /^[2-9]/.test(d)) return true;
+  return false;
 }
 function loadAccounts() { try { return JSON.parse(localStorage.getItem(LS.accts) || '{}'); } catch (e) { return {}; } }
 function saveAccounts(a) { localStorage.setItem(LS.accts, JSON.stringify(a)); }
@@ -1227,14 +1241,12 @@ $('#acLogoutBtn').addEventListener('click', () => {
 });
 
 /* ---------- owner: 5-tap entry + lock screen ---------- */
-let lockMode = 'verify', pinEntry = '', tempPin = '', tempWord = '', bioFails = 0;
+let pinEntry = '', bioFails = 0;
 function getLockState() { try { return JSON.parse(localStorage.getItem(LS.lock) || '{"fails":0,"until":0}'); } catch (e) { return { fails: 0, until: 0 }; } }
 function setLockState(s) { localStorage.setItem(LS.lock, JSON.stringify(s)); }
 function lockRemaining() { const s = getLockState(); if (s.fails >= 5 && Date.now() < s.until) return Math.ceil((s.until - Date.now()) / 60000); if (s.fails >= 5) { setLockState({ fails: 0, until: 0 }); } return 0; }
 function noteFail() { const s = getLockState(); s.fails++; if (s.fails >= 5) s.until = Date.now() + 15 * 60 * 1000; setLockState(s); }
 function clearFails() { setLockState({ fails: 0, until: 0 }); }
-function wordHash() { try { return localStorage.getItem('ac_word_hash') || SECRET_WORD_HASH; } catch (e) { return SECRET_WORD_HASH; } }
-function pinHashStored() { return localStorage.getItem(LS.pin) || ''; }
 function setDots() { $$('#lockDots i').forEach((d, i) => d.classList.toggle('f', i < pinEntry.length)); }
 function lockSub(text) { $('#lockSub').textContent = text; }
 function buildPad() {
@@ -1251,123 +1263,64 @@ function buildPad() {
       setDots();
       if (pinEntry.length === 6) { const v = pinEntry; pinEntry = ''; setDots(); setTimeout(() => handlePin(v), 120); }
       /* Keep the box in step with the keypad: it shows the same digits
-         (as dots), so typing and tapping never disagree. Only when the
-         box is empty or all digits — a word being typed for a reset
-         must never be wiped by a keypad tap. */
-      if (isPinMode()) { const box = $('#secretBox'); if (box && /^[0-9]*$/.test(box.value)) box.value = pinEntry; }
+         (as dots), so typing and tapping never disagree. */
+      { const box = $('#secretBox'); if (box && /^[0-9]*$/.test(box.value)) box.value = pinEntry; }
     });
     pad.appendChild(b);
   });
 }
 /* The PIN can be typed in the box as well as tapped on the keypad.
-   The box is also the start-code / secret-word entry, so typed digits
-   only count as a PIN while the lock is in a PIN mode and the box holds
-   nothing but digits — a word or a code always has letters in it. */
-const PIN_MODES = ['setup', 'setupConfirm', 'verify', 'change', 'changeNew', 'changeConfirm'];
-function isPinMode() { return PIN_MODES.includes(lockMode); }
+   The box takes digits only — it is the PIN, nothing else. */
 $('#secretBox').addEventListener('input', e => {
-  if (!isPinMode()) return;
-  const v = e.target.value;
-  if (/[^0-9]/.test(v)) return; /* letters: a word/code, not a PIN */
+  const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
+  if (v !== e.target.value) e.target.value = v;
   if (lockRemaining() > 0) { $('#lockErr').textContent = t('locked') + lockRemaining() + ' min'; return; }
-  pinEntry = v.slice(0, 6);
-  if (v.length > 6) e.target.value = pinEntry;
+  pinEntry = v;
   setDots();
   if (pinEntry.length === 6) { const p = pinEntry; pinEntry = ''; e.target.value = ''; setDots(); setTimeout(() => handlePin(p), 120); }
 });
+/* The PIN is the only thing mum types. The shop sends the PIN's hash
+   to the server; the server checks it (5 wrong tries locks it for 15
+   minutes, here and on the server) and returns a session. The PIN
+   itself never leaves the phone and is never stored on it. */
 async function handlePin(v) {
   const err = $('#lockErr'); err.textContent = '';
-  if (lockMode === 'setup') { tempPin = v; lockMode = 'setupConfirm'; lockSub(t('confirmPin')); return; }
-  if (lockMode === 'setupConfirm') {
-    if (v === tempPin) { localStorage.setItem(LS.pin, await sha256hex('pin:' + v)); clearFails(); toast(t('pinSet')); openOwner(); }
-    else { err.textContent = t('pinMismatch'); lockMode = 'setup'; lockSub(t('setPin')); }
-    return;
+  if (lockRemaining() > 0) { err.textContent = t('locked') + lockRemaining() + ' min'; return; }
+  const h = await sha256hex('pin:' + v);
+  try {
+    const data = await requestPinSession(h);
+    setOwnerSession(data.session);
+    clearFails();
+    closeAll({ keepHistory: true });
+    openOwner();
+  } catch (e) {
+    if (e.message === 'no-backend') { err.textContent = t('needBackend'); return; }
+    noteFail();
+    const r = lockRemaining();
+    err.textContent = r > 0 ? t('locked') + r + ' min' : t('pinWrong');
   }
-  if (lockMode === 'change') {
-    if (await sha256hex('pin:' + v) === pinHashStored()) { lockMode = 'changeNew'; lockSub(t('setPin')); }
-    else { noteFail(); err.textContent = t('pinWrong'); }
-    return;
-  }
-  if (lockMode === 'changeNew') { tempPin = v; lockMode = 'changeConfirm'; lockSub(t('confirmPin')); return; }
-  if (lockMode === 'changeConfirm') {
-    if (v === tempPin) { localStorage.setItem(LS.pin, await sha256hex('pin:' + v)); clearFails(); toast(t('pinChanged')); closeAll(); }
-    else { err.textContent = t('pinMismatch'); lockMode = 'changeNew'; lockSub(t('setPin')); }
-    return;
-  }
-  /* verify */
-  if (await sha256hex('pin:' + v) === pinHashStored()) { clearFails(); openOwner(); }
-  else { noteFail(); err.textContent = t('pinWrong'); const r = lockRemaining(); if (r > 0) err.textContent = t('locked') + r + ' min'; }
 }
-async function handleSecretBox(val) {
-  const box = $('#secretBox');
-  const word = (val || '').trim().toUpperCase();
-  if (!word) return;
-  box.value = '';
-  /* Six digits typed in the box while the lock is in a PIN mode are a
-     PIN, not a word — the keypad is not the only way in. (The input
-     listener above usually submits at the 6th digit already; this
-     covers Enter reaching here with 6 digits.) */
-  if (isPinMode() && /^[0-9]{6}$/.test(word)) { handlePin(word); return; }
-  if (lockRemaining() > 0) { $('#lockErr').textContent = t('locked') + lockRemaining() + ' min'; return; }
-  if (lockMode === 'startCode') {
-    const norm = word.replace(/[^A-Z0-9]/g, '');
-    if (await sha256hex(norm) === START_CODE_HASH) {
-      lockMode = 'setup'; lockSub(t('setPin'));
-      $('#pinPad').style.display = ''; $('#lockDots').style.display = '';
-      $('#lockErr').textContent = '';
-    } else {
-      noteFail();
-      const r = lockRemaining();
-      $('#lockErr').textContent = r > 0 ? t('locked') + r + ' min' : t('startCodeWrong');
-    }
-    return;
-  }
-  const h = await sha256hex(word);
-  if (lockMode === 'wordOld') {
-    if (h === wordHash()) { lockMode = 'wordNew'; lockSub(t('enterNewWord')); }
-    else { noteFail(); /* silent: the box has no label on purpose */ }
-    return;
-  }
-  if (lockMode === 'wordNew') { tempWord = word; lockMode = 'wordConfirm'; lockSub(t('confirmNewWord')); return; }
-  if (lockMode === 'wordConfirm') {
-    if (word === tempWord) { localStorage.setItem('ac_word_hash', await sha256hex(word)); clearFails(); toast(t('wordChanged')); closeAll(); }
-    else { lockMode = 'wordNew'; lockSub(t('enterNewWord')); }
-    return;
-  }
-  /* reset flow from the PIN screen: the secret word, or Collin's reset
-     code (typed the same way, dashes or not), clears the PIN */
-  const hNorm = await sha256hex(word.replace(/[^A-Z0-9]/g, ''));
-  if (h === wordHash() || hNorm === RESET_CODE_HASH) {
-    localStorage.removeItem(LS.pin); clearFails();
-    lockMode = 'setup'; lockSub(t('setPin')); $('#lockErr').textContent = '';
-  } else { noteFail(); /* silent on purpose */ }
-}
-$('#secretBox').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleSecretBox(e.target.value); } });
-$('#secretSubmitBtn').addEventListener('click', () => handleSecretBox($('#secretBox').value));
-function openLock(mode) {
-  lockMode = mode; pinEntry = ''; bioFails = 0;
+/* Enter in the PIN box submits the PIN when it has 6 digits (the input
+   listener above usually submits at the 6th digit already). */
+$('#secretBox').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.replace(/[^0-9]/g, ''); if (v.length === 6) handlePin(v); } });
+function openLock() {
+  pinEntry = ''; bioFails = 0;
   $('#lockErr').textContent = '';
   $('#secretBox').value = '';
   setDots();
-  const wordMode = mode === 'wordOld' || mode === 'wordNew' || mode === 'wordConfirm';
-  /* First time ever (no PIN yet): the start code comes before the PIN.
-     It is typed into the same unlabeled box — the code itself is never
-     in the shop, only its hash. Wrong tries count toward the lockout. */
-  const startMode = (mode === 'verify' || mode === 'setup') && !pinHashStored();
-  if (startMode) lockMode = 'startCode';
-  $('#pinPad').style.display = (wordMode || startMode) ? 'none' : '';
-  $('#lockDots').style.display = (wordMode || startMode) ? 'none' : '';
-  /* The start code / secret word is typed in the box, not on the pad —
-     give it a visible submit button (Enter still works). */
-  $('#secretSubmitBtn').classList.toggle('hidden', !(wordMode || startMode));
-  if (startMode) lockSub(t('startCode'));
-  else if (mode === 'verify') { lockSub(pinHashStored() ? t('enterPin') : t('setPin')); if (!pinHashStored()) lockMode = 'setup'; }
-  else if (mode === 'setup') lockSub(t('setPin'));
-  if (mode === 'change') lockSub(t('enterCurrentPin'));
-  if (mode === 'wordOld') lockSub(t('enterOldWord'));
-  $('#secretBox').setAttribute('aria-label', lockMode === 'startCode' ? t('startCode') : (wordMode ? t('enterOldWord') : t('enterPin')));
-  const canBio = mode === 'verify' && window.PublicKeyCredential && localStorage.getItem(LS.cred) && window.isSecureContext;
+  /* The lock screen is PIN-only: mum types the 6 digits Collin gave
+     her. No setup, no change, no Google — the server checks the PIN. */
+  lockSub(t('enterPin'));
+  $('#secretBox').setAttribute('aria-label', t('enterPin'));
+  const canBio = window.PublicKeyCredential && localStorage.getItem(LS.cred) && window.isSecureContext;
   $('#bioBtn').classList.toggle('hidden', !canBio);
+  $('#pinPad').style.display = ''; $('#lockDots').style.display = '';
+  $('#pinPad').classList.remove('hidden'); $('#lockDots').classList.remove('hidden');
+  $('#secretBox').classList.remove('hidden');
+  const sbox = $('#secretBox');
+  sbox.placeholder = '• • • • • •';
+  sbox.inputMode = 'numeric';
+  sbox.maxLength = 6;
   openDrawer($('#lockDrawer'));
 }
 /* 5 taps on the shop name — forgiving on purpose: any 5 taps within 30
@@ -1382,7 +1335,7 @@ function brandTap() {
   const now = Date.now();
   tapTimes = tapTimes.filter(x => now - x <= 30000);
   tapTimes.push(now);
-  if (tapTimes.length >= 5) { tapTimes = []; openLock(pinHashStored() ? 'verify' : 'setup'); }
+  if (tapTimes.length >= 5) { tapTimes = []; openLock(); }
 }
 /* The listeners live on the document (capture phase, delegated via
    closest('#brandName')), NOT on the button itself — so the door keeps
@@ -1403,7 +1356,7 @@ document.addEventListener('click', e => {
    This is the main door now; the 5-tap on the shop name is the backup. */
 document.addEventListener('click', e => {
   if (e.target && e.target.closest && e.target.closest('#angelMark')) {
-    openLock(pinHashStored() ? 'verify' : 'setup');
+    openLock();
   }
 }, true);
 /* WebAuthn fingerprint / face (device-local; PIN is always the fallback) */
@@ -1424,7 +1377,12 @@ async function tryBio() {
   if (!id || !window.PublicKeyCredential) return;
   try {
     await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: unb64url(id) }], userVerification: 'required', timeout: 60000 } });
-    clearFails(); openOwner();
+    clearFails();
+    /* Fingerprint proves it is her phone. If this phone already has a
+       live session, go straight in; otherwise she types her PIN (the
+       session may have expired after 30 days). */
+    if (ownerSession()) { openOwner(); return; }
+    openLock();
   } catch (e) {
     bioFails++;
     if (bioFails >= 3) $('#bioBtn').classList.add('hidden');
@@ -1486,7 +1444,38 @@ function updateBioNote() {
   if (!el) return;
   el.textContent = (window.PublicKeyCredential && window.isSecureContext) ? t('ownerBioNoteYes') : t('ownerBioNoteNo');
 }
+/* A short count for mum at the top of her products: how many are
+   listed, how many still need a price, and how many are gone (stock
+   set to 0). The shop cannot know a sale happened — payment is agreed
+   on WhatsApp — so "gone" means a dress whose stock she set to 0. */
+function renderOwnerSummary() {
+  const list = effProducts();
+  const total = list.length;
+  const noPrice = list.filter(p => !p.price).length;
+  const gone = list.filter(p => p.stock != null && Number(p.stock) === 0).length;
+  const el = $('#ownerSummary');
+  if (el) el.textContent = t('ownerSummary').replace('{total}', total).replace('{noPrice}', noPrice).replace('{gone}', gone);
+}
+/* Mum's money view — a simple CEO report from the shop's own data:
+   the value of the goods listed (priced dresses, not gone), how many
+   are priced, how many still need a price, and how many are gone.
+   The shop cannot see money received — payment is agreed on WhatsApp
+   and M-Pesa, outside the shop — so this is the value of her stock,
+   not cash in hand. */
+function renderOwnerFinance() {
+  const list = effProducts();
+  const priced = list.filter(p => p.price);
+  const gone = list.filter(p => p.stock != null && Number(p.stock) === 0);
+  const value = priced.filter(p => !(p.stock != null && Number(p.stock) === 0)).reduce((s, p) => s + Number(p.price || 0), 0);
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('#finStockValue', fmtTZS(value));
+  set('#finPriced', String(priced.length));
+  set('#finUnpriced', String(list.length - priced.length));
+  set('#finGone', String(gone.length));
+}
 function renderOwnerList() {
+  renderOwnerSummary();
+  renderOwnerFinance();
   const list = effProducts();
   $('#ownerList').innerHTML = list.map(p => { const s = saleInfo(p); const ph = productPhotos(p).length; return `<div class="own-row">
     <img src="${esc(imgFor(p))}" alt="">
@@ -1497,14 +1486,43 @@ function renderOwnerList() {
   $$('#ownerList [data-del]').forEach(b => b.addEventListener('click', () => askDelete(b.dataset.del)));
 }
 /* ---------- upload backend client ---------- */
+/* The owner's session token, kept only on her phone. It is the one
+   thing that lets this phone change the catalogue — it is never in the
+   shop's code and never sent to anyone but the backend. */
+function ownerSession() { return localStorage.getItem(LS.ownerSession) || ''; }
+function setOwnerSession(t) { localStorage.setItem(LS.ownerSession, t); }
+function clearOwnerSession() { localStorage.removeItem(LS.ownerSession); }
+/* One place for the three owner-write error paths: an 'auth' answer
+   means the session is gone, so the owner types her PIN again. */
+function handleApiError(e) {
+  if (e && e.message === 'auth') { toast(t('sessionExpired')); openLock(); return; }
+  toast(t(e && e.message === 'no-backend' ? 'needBackend' : 'saveFailed'));
+}
 async function apiCall(body) {
   const url = (SETTINGS.uploadUrl || '').trim();
   if (!url) throw new Error('no-backend');
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: BACKEND_KEY }, body)) });
+  /* Every write to the catalogue sends the owner's session token, never
+     a key. When the server answers 'auth' (no session, or it expired),
+     the stored session is dropped so the owner signs in again. */
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ session: ownerSession() || '' }, body)) });
   let data = null;
   try { data = await res.json(); } catch (e) { /* Apps Script may not return readable JSON cross-origin — the write is then verified by re-reading the Sheet below */ }
-  if (data && data.ok === false) throw new Error(data.error || 'backend-error');
+  if (data && data.ok === false) {
+    if (data.error === 'auth') { clearOwnerSession(); throw new Error('auth'); }
+    throw new Error(data.error || 'backend-error');
+  }
   return data || { ok: true, assumed: true };
+}
+/* Ask the server for a session using the PIN's hash. This is the one
+   call that does NOT send a session — it sends the hash and gets a
+   session back. A wrong PIN (or a locked-out PIN) answers {ok:false}. */
+async function requestPinSession(pinHash) {
+  const url = (SETTINGS.uploadUrl || '').trim();
+  if (!url) throw new Error('no-backend');
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'session', pinHash: pinHash }) });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || 'api');
+  return data;
 }
 /* After a save/delete, re-read the Sheet until the change is actually
    there (or give up after ~20 s) — never claim it worked on a guess. */
@@ -1567,7 +1585,7 @@ async function doDelete() {
     await apiCall({ action: 'delete', id });
     if (await verifyDeleted(id)) toast(t('productDeleted'));
     else toast(t('saveFailed'));
-  } catch (e) { toast(t(e.message === 'no-backend' ? 'needBackend' : 'saveFailed')); }
+  } catch (e) { handleApiError(e); }
 }
 /* ---------- add / edit form (same 3-step form, prefilled for edits) ----------
    Step 1: pick a photo from her phone — the shop compresses it and the
@@ -1795,20 +1813,19 @@ $('#fmSaveBtn').addEventListener('click', async () => {
     const savedId = (res && res.id) || fmEditId;
     if (savedId && await verifySaved(savedId, price)) { toast(t('productSaved')); closeForm(); }
     else toast(t('saveFailed'));
-  } catch (e) { toast(t(e.message === 'no-backend' ? 'needBackend' : 'saveFailed')); }
+  } catch (e) { handleApiError(e); }
   finally { btn.disabled = false; btn.textContent = orig; }
 });
 $('#fmCancelBtn').addEventListener('click', closeForm);
 $$('[data-wiz-cancel]').forEach(b => b.addEventListener('click', closeForm));
 $('#ownerAddBtn').addEventListener('click', openFormForAdd);
-$('#ownerChangePin').addEventListener('click', () => openLock('change'));
-$('#ownerChangeWord').addEventListener('click', () => openLock('wordOld'));
+$('#ownerSignOut').addEventListener('click', () => { clearOwnerSession(); lockOwner(); toast(t('signedOut')); });
 $('#ownerTiktokSave').addEventListener('click', async () => {
   const v = $('#ownerTiktok').value.trim();
   try {
     await apiCall({ action: 'setSetting', settingKey: 'tiktokUrl', value: v });
     SETTINGS.tiktokUrl = v; applyTikTok(); toast(t('tiktokSaved'));
-  } catch (e) { toast(t(e.message === 'no-backend' ? 'needBackend' : 'saveFailed')); }
+  } catch (e) { handleApiError(e); }
 });
 
 /* ---------- PWA install ---------- */

@@ -63,7 +63,7 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdro
 .hero .cta-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .tiktok-btn{display:none;margin:14px auto 0;border:1.5px solid #111;background:#111;color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px}
 .tiktok-btn.show{display:inline-flex}
-.toolbar{position:sticky;top:64px;z-index:40;background:rgba(255,253,248,.78);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);margin:10px 12px 0;padding:12px 4px 8px;border-radius:28px;box-shadow:0 14px 32px rgba(107,31,42,.12)}
+.toolbar{position:sticky;top:64px;z-index:40;background:var(--ivory2);margin:10px 12px 0;padding:12px 4px 8px;border-radius:28px;box-shadow:0 14px 32px rgba(107,31,42,.12)}
 .search{width:100%;border:1.5px solid var(--glass-brd);border-radius:999px;padding:11px 44px 11px 16px;background:rgba(255,255,255,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);outline:none;box-shadow:0 4px 16px rgba(107,31,42,.07)}
 .search-wrap{position:relative}
 .search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;background:var(--ivory);border:1.5px solid var(--line);font-size:14px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center}
@@ -258,6 +258,9 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
 .owner-add{width:100%;padding:15px;font-size:16px;margin:10px 0 6px}
 .owner-h{color:var(--burgundy);font-size:22px;margin:22px 0 10px}
 .owner-card{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--glass-brd);border-radius:28px;padding:16px;margin-bottom:12px;box-shadow:0 8px 28px rgba(107,31,42,.09)}
+.fin-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.fin-row:last-of-type{border-bottom:none}
+.fin-row b{color:var(--burgundy);white-space:nowrap}
 .owner-card h3{color:var(--burgundy);margin-bottom:12px}
 .owner-card .btn{width:100%;padding:12px;margin-bottom:8px}
 .own-row{display:flex;gap:10px;align-items:center;background:var(--glass);border:1px solid var(--glass-brd);border-radius:24px;padding:9px;margin-bottom:8px}
@@ -421,7 +424,6 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
     <div class="pad" id="pinPad"></div>
     <button class="btn btn-gold bio-btn hidden" id="bioBtn">👆 <span data-i18n="useFinger">Tumia alama ya kidole / uso</span></button>
     <input class="secret-box" id="secretBox" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="">
-    <button class="btn btn-burg hidden" id="secretSubmitBtn" style="width:100%;padding:12px;margin-top:10px" data-i18n="submitCode">Ingia →</button>
   </div>
 </div>
 
@@ -437,8 +439,17 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <p class="note hidden" id="ownerBackendNote"></p>
       <button class="btn btn-burg owner-add" id="ownerAddBtn">＋ <span data-i18n="addProduct">Ongeza bidhaa</span></button>
       <h2 class="owner-h" data-i18n="ownerProductsTitle">Bidhaa zako</h2>
+      <p class="note" id="ownerSummary"></p>
       <div id="ownerList"></div>
       <div id="ownerDelConfirm" class="own-del-confirm hidden"></div>
+      <h2 class="owner-h" data-i18n="financeTitle">Fedha</h2>
+      <div class="owner-card" id="ownerFinance">
+        <div class="fin-row"><span data-i18n="finStockValue">Thamani ya bidhaa dukani</span><b id="finStockValue">—</b></div>
+        <div class="fin-row"><span data-i18n="finPriced">Bidhaa zenye bei</span><b id="finPriced">—</b></div>
+        <div class="fin-row"><span data-i18n="finUnpriced">Bidhaa bila bei</span><b id="finUnpriced">—</b></div>
+        <div class="fin-row"><span data-i18n="finGone">Zimeisha</span><b id="finGone">—</b></div>
+        <p class="note" data-i18n="finNote">Hii ni thamani ya bidhaa zilizopo dukani. Pesa uliyopokea iko WhatsApp na M-Pesa — duka halioni malipo.</p>
+      </div>
       <h2 class="owner-h" data-i18n="ownerSettingsTitle">Mipangilio</h2>
       <div class="owner-card">
         <div class="field"><label data-i18n="tiktokLabel" for="ownerTiktok">Link ya TikTok LIVE</label><input id="ownerTiktok" inputmode="url" placeholder="https://tiktok.com/@angelcollection_tz"></div>
@@ -447,9 +458,9 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       </div>
       <div class="owner-card">
         <h3 data-i18n="securityTitle">Usalama</h3>
-        <button class="btn btn-gold" id="ownerChangePin" data-i18n="changePin">Badilisha PIN</button>
+        <p class="note" data-i18n="pinManagedBy">PIN yako inabadilishwa na Collin — ukisahau, mwambie.</p>
         <button class="btn btn-gold hidden" id="ownerRegBio">👆 <span data-i18n="regFinger">Washa alama ya kidole / uso</span></button>
-        <button class="btn btn-gold" id="ownerChangeWord" data-i18n="changeWord">Badilisha neno la siri</button>
+        <button class="btn btn-gold" id="ownerSignOut" data-i18n="signOut">Toka kwenye simu hii</button>
         <button class="btn btn-ghost" id="ownerLockBtn" data-i18n="ownerLock">Funga — toka kwenye eneo hili</button>
         <p class="note" id="ownerBioNote"></p>
       </div>
