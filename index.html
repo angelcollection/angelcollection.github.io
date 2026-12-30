@@ -103,6 +103,7 @@ header{position:sticky;top:0;z-index:95;background:rgba(251,246,238,.88);backdro
 .size-pick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .size-pick button{border:1.5px solid var(--glass-brd);border-radius:999px;padding:10px 14px;min-height:44px;min-width:44px;font-size:13px;font-weight:600;background:rgba(255,255,255,.75)}
 .size-pick button.on{background:var(--burgundy);color:#fff;border-color:var(--burgundy)}
+.size-pick button.soldout{opacity:.45;text-decoration:line-through;cursor:not-allowed}
 .add-btn{width:100%;background:var(--burgundy);color:#fff;border-radius:999px;padding:11px;font-weight:700;font-size:14px;box-shadow:0 6px 16px rgba(107,31,42,.28);transition:transform .16s var(--spring),box-shadow .16s ease}
 .add-btn:active{transform:scale(.97);box-shadow:0 2px 8px rgba(107,31,42,.22)}
 .add-btn:disabled{background:#C9C2B8;color:#6E675C;cursor:not-allowed}
@@ -136,6 +137,11 @@ footer b{color:var(--burgundy)}
 .qty span{min-width:22px;text-align:center;font-weight:700}
 .ci-remove{color:#B3261E;font-size:12.5px;font-weight:600;margin-top:6px}
 .field{margin-bottom:12px}
+/* Per-size quantities in the owner form: one row per size — the size
+   on the left, a small number box on the right. */
+.fm-qty-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.fm-qty-row label{flex:1;font-size:14px}
+.fm-qty-row input{width:90px;text-align:center}
 .field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
 .field input,.field textarea,.field select{width:100%;border:1.5px solid var(--glass-brd);border-radius:20px;padding:11px 13px;background:rgba(255,255,255,.78);outline:none}
 .field input:focus,.field textarea:focus{border-color:var(--gold)}
@@ -260,6 +266,7 @@ footer b{color:var(--burgundy)}
 .stmt-date{color:var(--muted);font-size:13px}
 .stmt-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .stmt-sum{background:var(--glass);border:1px solid var(--glass-brd);border-radius:16px;padding:10px 12px}
+.stmt-sum.wide{grid-column:1/-1}
 .stmt-sum b{display:block;color:var(--burgundy);font-size:17px}
 .stmt-sum span{font-size:12px;color:var(--muted)}
 .stmt-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
@@ -475,6 +482,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
         <div class="fin-row"><span data-i18n="finPriced">Bidhaa zenye bei</span><b id="finPriced">—</b></div>
         <div class="fin-row"><span data-i18n="finUnpriced">Bidhaa bila bei</span><b id="finUnpriced">—</b></div>
         <div class="fin-row"><span data-i18n="finGone">Zimeisha</span><b id="finGone">—</b></div>
+        <div class="fin-row"><span data-i18n="finUnits">Jumla ya vipande</span><b id="finUnits">—</b></div>
         <p class="note" data-i18n="finNote">Hii ni thamani ya bidhaa zilizopo dukani. Pesa uliyopokea iko WhatsApp na M-Pesa — duka halioni malipo.</p>
       </div>
       <button class="btn btn-burg" id="ownerStmtBtn" style="width:100%;padding:13px;margin-top:4px" data-i18n="stmtOpen">📄 Pakua taarifa ya bidhaa (PDF)</button>
@@ -516,7 +524,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
         <div class="field"><label data-i18n="wizSale">Bei ya punguzo (TZS) — hiari</label><input id="fmSale" inputmode="numeric" placeholder=""></div>
         <div class="field"><label data-i18n="wizDesc" for="fmDesc">Maelezo mafupi — hiari</label><textarea id="fmDesc" rows="2"></textarea></div>
         <div class="field"><label data-i18n="wizVideo" for="fmVideo">Link ya video — hiari</label><input id="fmVideo" inputmode="url" placeholder="https://…"></div>
-        <div class="field"><label data-i18n="wizStock" for="fmStock">Idadi iliyopo (hiari)</label><input id="fmStock" inputmode="numeric" placeholder=""></div>
+        <div class="field"><label data-i18n="wizSizeStock">Idadi kwa kila size (hiari)</label><div id="fmSizeStock"></div><p class="note" data-i18n="wizSizeStockHint">Andika ngapi zipo kwa kila size. Ukiacha tupu, hakuna kikomo. 0 inamaanisha zimeisha.</p></div>
         <button type="button" class="btn btn-burg" id="fmTo3" style="width:100%;padding:13px" data-i18n="next">Endelea →</button>
         <button class="btn btn-ghost" type="button" data-wiz-cancel style="width:100%;padding:12px;margin-top:8px" data-i18n="cancel">Ghairi</button>
       </div>
