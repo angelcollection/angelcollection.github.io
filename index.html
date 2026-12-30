@@ -192,6 +192,7 @@ footer b{color:var(--burgundy)}
 .check input{width:18px;height:18px;accent-color:var(--burgundy)}
 .bio-btn{margin-top:12px;width:100%;max-width:280px}
 .hidden{display:none!important}
+.file-hidden{position:absolute!important;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 .owner-tabs{display:flex;gap:8px;margin-bottom:14px}
 .owner-tabs button{flex:1;padding:10px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13.5px}
 .owner-tabs button.on{background:var(--burgundy);color:#fff;border-color:var(--burgundy)}
@@ -469,7 +470,7 @@ body.owner-open #cartBtn,body.owner-open #installBtn{display:none}
       <h2 class="owner-h" id="ownerFormTitle">Ongeza bidhaa</h2>
       <div class="form-steps"><span id="fmS1" class="on" data-i18n="wizStep1">1. Picha</span><span id="fmS2" data-i18n="wizStep2">2. Jina na bei</span><span id="fmS3" data-i18n="wizStep3">3. Maliza</span></div>
       <div id="fmStep1">
-        <div class="field"><label data-i18n="wizPick" for="fmPhotoFile">Chagua picha za bidhaa (hadi 5)</label><input type="file" id="fmPhotoFile" accept="image/*" multiple></div>
+        <div class="field"><label data-i18n="wizPick" for="fmPhotoFile">Chagua picha za bidhaa (hadi 5)</label><input type="file" id="fmPhotoFile" accept="image/*" multiple class="file-hidden"><button type="button" class="btn btn-burg" id="fmPhotoBtn" style="width:100%;padding:13px" data-i18n="galleryBtn">🖼️ Chagua picha kutoka Gallery</button><p class="note" data-i18n="galleryHint"></p></div>
         <div id="fmPhotoThumbs" class="fm-thumbs"></div>
         <p class="note" id="fmPhotoNote"></p>
         <div class="field"><label data-i18n="wizPickVideo" for="fmVideoFile">Chagua video (hiari, hadi dakika 2)</label><input type="file" id="fmVideoFile" accept="video/mp4,video/webm,video/quicktime"></div>
